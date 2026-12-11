@@ -40,6 +40,53 @@ const handleRegister = async (e: React.FormEvent) => {
       .single();
     if (referrer) referredBy = referrer.id;
   }
+  // Inside src/pages/Register.tsx
+
+const handleRegister = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setLoading(true);
+  setError(null);
+
+  try {
+    // 1. Get the ref code from the URL (e.g., ?ref=OAZ123)
+    const urlParams = new URLSearchParams(window.location.search);
+    const refCode = urlParams.get('ref');
+    
+    let referredBy = null;
+    if (refCode) {
+      // 2. Find the UUID of the person who owns this code
+      const { data: referrer } = await supabase
+        .from('profiles')
+        .select('id')
+        .eq('referral_code', refCode)
+        .single();
+        
+      if (referrer) referredBy = referrer.id;
+    }
+
+    // 3. Sign up user and pass the referred_by ID in the metadata
+    const { data, error } = await supabase.auth.signUp({
+      email: email.toLowerCase().trim(),
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          phone: phone,
+          referred_by: referredBy, // <--- CRITICAL
+        },
+        emailRedirectTo: `${window.location.origin}/verify-email`,
+      },
+    });
+
+    if (error) throw error;
+    alert('Registration successful! Please check your email to verify your account.');
+    
+  } catch (err: any) {
+    setError(err.message || 'Failed to register.');
+  } finally {
+    setLoading(false);
+  }
+};
 
   // 3. Sign up user with metadata
   const { data, error } = await supabase.auth.signUp({
