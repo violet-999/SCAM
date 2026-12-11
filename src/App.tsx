@@ -36,9 +36,13 @@ const checkIsAdmin = (userEmail?: string, profileIsAdmin?: boolean) => {
 // --- Root Redirect Logic ---
 const RootRedirect = () => {
   const { session, user, profile, loading } = useAuth();
+  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
   
+  // CRITICAL FIX: If session exists but profile is still loading, wait.
+  if (!profile) return <LoadingScreen />;
+
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
   if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
   
@@ -46,43 +50,67 @@ const RootRedirect = () => {
 };
 
 // --- Route Guards ---
+
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
+  
   if (loading) return <LoadingScreen />;
   
   if (session) {
+    // CRITICAL FIX: Wait for profile before redirecting logged-in users away
+    if (!profile) return <LoadingScreen />;
+    
     if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
     if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
     return <Navigate to="/payment" replace />;
   }
+  
   return <>{children}</>;
 };
 
 const PaymentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
+  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
+  
+  // CRITICAL FIX: Wait for profile before checking payment status
+  if (!profile) return <LoadingScreen />;
+
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
   if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
+  
   return <>{children}</>;
 };
 
 const DashboardRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
+  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
+  
+  // CRITICAL FIX: Wait for profile before validating approval status
+  if (!profile) return <LoadingScreen />;
+
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
   if (profile?.payment_status !== 'approved') return <Navigate to="/payment" replace />;
+  
   return <>{children}</>;
 };
 
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
+  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
+  
+  // CRITICAL FIX: Wait for profile
+  if (!profile) return <LoadingScreen />;
+
   if (!checkIsAdmin(user?.email, profile?.is_admin)) {
     return <Navigate to="/dashboard" replace />;
   }
+  
   return <>{children}</>;
 };
 
@@ -92,20 +120,14 @@ const AppContent: React.FC = () => {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
 
-      {/* Public & Auth Routes */}
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
-
-      {/* Payment Route */}
       <Route path="/payment" element={<PaymentRoute><Payment /></PaymentRoute>} />
-
-      {/* Admin Route */}
       <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
-      {/* Fully Protected Dashboard Routes (All use DashboardLayout) */}
       <Route
         path="/dashboard"
         element={
@@ -147,13 +169,11 @@ const AppContent: React.FC = () => {
         }
       />
 
-      {/* Catch-all redirects to root */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
 
-// --- Root Component with Providers ---
 const App: React.FC = () => {
   return (
     <ThemeProvider>

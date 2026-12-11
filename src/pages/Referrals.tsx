@@ -10,7 +10,10 @@ export const Referrals = () => {
   const [loading, setLoading] = useState(true);
   
   const referralCode = profile?.referral_code || '';
-  const referralLink = referralCode ? `https://oazis.dpdns.org/register?ref=${referralCode}` : '';
+  
+  // THIS IS THE FIX: Dynamically get the current URL (localhost or vercel)
+  const baseUrl = window.location.origin; 
+  const referralLink = referralCode ? `${baseUrl}/register?ref=${referralCode}` : '';
 
   const copyToClipboard = () => {
     if (!referralLink) return;
