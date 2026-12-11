@@ -1,6 +1,19 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
+export interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  payment_status: 'unpaid' | 'pending_approval' | 'approved';
+  is_admin: boolean;
+  balance?: number; 
+  referral_code?: string;
+  referred_by?: string;
+  last_earning_claimed_at?: string; // ADD THIS
+  created_at?: string;
+}
 
 // Define the shape of our Profile data
 export interface Profile {
@@ -10,6 +23,21 @@ export interface Profile {
   phone: string;
   payment_status: 'unpaid' | 'pending_approval' | 'approved';
   is_admin: boolean;
+  created_at?: string;
+}
+// Inside src/contexts/AuthContext.tsx
+
+export interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  payment_status: 'unpaid' | 'pending_approval' | 'approved';
+  is_admin: boolean;
+  // ADD THESE TWO LINES:
+  balance?: number; 
+  referral_code?: string;
+  referred_by?: string;
   created_at?: string;
 }
 

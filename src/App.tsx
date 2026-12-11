@@ -15,6 +15,9 @@ import { AdminDashboard } from './pages/AdminDashboard';
 import { VerifyEmail } from './pages/VerifyEmail';
 import { ForgotPassword } from './pages/ForgotPassword';
 import { ResetPassword } from './pages/ResetPassword';
+import { Referrals } from './pages/Referrals';
+import { Transactions } from './pages/Transactions';
+import { Earn } from './pages/Earn';
 
 const ADMIN_EMAIL = 'imheritier9@gmail.com';
 
@@ -33,24 +36,18 @@ const checkIsAdmin = (userEmail?: string, profileIsAdmin?: boolean) => {
 // --- Root Redirect Logic ---
 const RootRedirect = () => {
   const { session, user, profile, loading } = useAuth();
-
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
   
-  // Admin goes to Admin Portal
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
-  
-  // Approved users go to Dashboard
   if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
   
-  // Everyone else goes to Payment
   return <Navigate to="/payment" replace />;
 };
 
-// --- Public Routes (Login, Register, Forgot Password) ---
+// --- Route Guards ---
 const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
-  
   if (loading) return <LoadingScreen />;
   
   if (session) {
@@ -58,54 +55,34 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
     return <Navigate to="/payment" replace />;
   }
-  
   return <>{children}</>;
 };
 
-// --- Payment Route (Requires Login, but not Approval) ---
 const PaymentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
-  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
-  
-  // Admin should NEVER see the payment page
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
-  
-  // Approved users don't need to pay again
   if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
-  
   return <>{children}</>;
 };
 
-// --- Dashboard Route (Requires Login AND Approval) ---
 const DashboardRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
-  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
-  
-  // Admin goes to Admin Portal
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
-  
-  // Unapproved users go to Payment
   if (profile?.payment_status !== 'approved') return <Navigate to="/payment" replace />;
-  
   return <>{children}</>;
 };
 
-// --- Admin Route (Requires Login AND Admin Status) ---
 const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, user, profile, loading } = useAuth();
-  
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
-  
-  // Only the admin can access this
   if (!checkIsAdmin(user?.email, profile?.is_admin)) {
     return <Navigate to="/dashboard" replace />;
   }
-  
   return <>{children}</>;
 };
 
@@ -113,36 +90,58 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 const AppContent: React.FC = () => {
   return (
     <Routes>
-      {/* Root redirect decides where to send the user based on their status */}
       <Route path="/" element={<RootRedirect />} />
 
-      {/* Public Routes (Login, Register, Forgot Password) */}
+      {/* Public & Auth Routes */}
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
-      
-      {/* Reset Password is NOT wrapped in PublicRoute because Supabase 
-          creates a temporary session when they click the email link. */}
       <Route path="/reset-password" element={<ResetPassword />} />
-      
-      {/* Email Verification Redirect */}
       <Route path="/verify-email" element={<VerifyEmail />} />
-// Inside App.tsx Routes:
-<Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
-<Route path="/reset-password" element={<ResetPassword />} />  {/* DO NOT WRAP IN PublicRoute */}
-      {/* Payment Route (Requires login, but not approval) */}
+
+      {/* Payment Route */}
       <Route path="/payment" element={<PaymentRoute><Payment /></PaymentRoute>} />
 
-      {/* Admin Portal */}
+      {/* Admin Route */}
       <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
-      {/* User Dashboard */}
+      {/* Fully Protected Dashboard Routes (All use DashboardLayout) */}
       <Route
         path="/dashboard"
         element={
           <DashboardRoute>
             <DashboardLayout>
               <Dashboard />
+            </DashboardLayout>
+          </DashboardRoute>
+        }
+      />
+      <Route
+        path="/referrals"
+        element={
+          <DashboardRoute>
+            <DashboardLayout>
+              <Referrals />
+            </DashboardLayout>
+          </DashboardRoute>
+        }
+      />
+      <Route
+        path="/transactions"
+        element={
+          <DashboardRoute>
+            <DashboardLayout>
+              <Transactions />
+            </DashboardLayout>
+          </DashboardRoute>
+        }
+      />
+      <Route
+        path="/earn"
+        element={
+          <DashboardRoute>
+            <DashboardLayout>
+              <Earn />
             </DashboardLayout>
           </DashboardRoute>
         }

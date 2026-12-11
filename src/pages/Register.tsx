@@ -21,6 +21,40 @@ export const Register = () => {
     }
     setLoading(true);
     setError(null);
+    // Inside src/pages/Register.tsx
+
+const handleRegister = async (e: React.FormEvent) => {
+  e.preventDefault();
+  
+  // 1. Get the ref code from the URL
+  const urlParams = new URLSearchParams(window.location.search);
+  const refCode = urlParams.get('ref');
+
+  // 2. Find the referrer's ID if a code exists
+  let referredBy = null;
+  if (refCode) {
+    const { data: referrer } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('referral_code', refCode)
+      .single();
+    if (referrer) referredBy = referrer.id;
+  }
+
+  // 3. Sign up user with metadata
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password,
+    options: {
+      data: {
+        full_name: fullName,
+        phone: phone,
+        referred_by: referredBy // <-- PASS REFERRER HERE
+      }
+    }
+  });
+  // ... rest of your registration logic
+};
 
     // 1. Sign up the user with Supabase
     const { data, error } = await supabase.auth.signUp({
@@ -46,6 +80,7 @@ export const Register = () => {
     }
     setLoading(false);
   };
+  
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
