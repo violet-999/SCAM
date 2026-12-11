@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { ShieldCheck, CheckCircle2, Loader2, LogOut } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Loader2, LogOut, Phone } from 'lucide-react';
 
 export const Payment: React.FC = () => {
   const [loading, setLoading] = useState(false);
@@ -16,19 +16,15 @@ export const Payment: React.FC = () => {
     setError(null);
 
     try {
-      // 1. Send update to database
       const { error: updateError } = await supabase
         .from('profiles')
         .update({ payment_status: 'pending_approval' })
         .eq('id', user.id);
 
       if (updateError) throw updateError;
-
-      // 2. Refresh the local context so the UI changes to "Waiting for Admin"
       await refreshProfile();
       
     } catch (err: any) {
-      console.error('Payment submission failed:', err);
       setError(err.message || 'Failed to send request. Please try again.');
     } finally {
       setLoading(false);
@@ -40,7 +36,6 @@ export const Payment: React.FC = () => {
     navigate('/login');
   };
 
-  // If they clicked Finish and are waiting for Admin approval
   if (profile?.payment_status === 'pending_approval') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-app-bg p-4">
@@ -63,6 +58,10 @@ export const Payment: React.FC = () => {
     );
   }
 
+  // The USSD code encoded for phone dialers (# becomes %23)
+  const ussdCode = "*182*1*2*0730099999*4700%23";
+  const supportNumber = "+250730099999";
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-app-bg p-4">
       <div className="max-w-md w-full bg-app-card p-8 rounded-3xl shadow-card relative">
@@ -71,7 +70,6 @@ export const Payment: React.FC = () => {
             <ShieldCheck size={32} className="text-brand-dark" />
           </div>
           <h1 className="text-2xl font-bold text-app-textMain">Activate OAZIS Account</h1>
-          <p className="text-app-textMuted text-sm mt-2">Complete your initial investment to unlock your dashboard.</p>
         </div>
 
         {error && (
@@ -81,9 +79,30 @@ export const Payment: React.FC = () => {
         )}
 
         <div className="bg-brand-light/30 border border-brand-lime p-5 rounded-2xl mb-6 text-center">
-          <p className="text-sm font-medium text-brand-dark mb-2">To pay 4,700 RWF, dial this USSD code on your MTN phone:</p>
-          <div className="text-xl font-bold font-mono text-brand-dark tracking-wider mb-2">*182*1*2*0729179533*4700#</div>
-          <p className="text-xs text-brand-dark/70">After confirming, click the button below.</p>
+          <p className="text-sm font-medium text-brand-dark mb-3">
+            To pay 4,700 RWF, dial this USSD code on your MTN phone:
+          </p>
+          
+          <div className="bg-white/50 p-3 rounded-xl mb-4">
+            <div className="text-lg font-bold font-mono text-brand-dark tracking-wider mb-1">
+              *182*1*2*0730099999*4700#
+            </div>
+            <p className="text-xs font-semibold text-brand-dark/80">
+              registered on Jian Chen
+            </p>
+          </div>
+
+          {/* Dialer Button */}
+          <a 
+            href={`tel:${ussdCode}`} 
+            className="w-full bg-brand-lime text-brand-dark py-3 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-opacity-80 transition-all"
+          >
+            <Phone size={18} /> Dial USSD Now
+          </a>
+
+          <p className="text-xs text-brand-dark/70">
+            If it fails, contact <a href={`tel:${supportNumber}`} className="font-bold underline">{supportNumber}</a>
+          </p>
         </div>
 
         <button 
