@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OASIS - Your Money. Your Future.</title>
+    
+    <!-- LOAD TAILWIND VIA CDN (BYPASSES POSTCSS) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+      tailwind.config = {
+        theme: {
+          extend: {
+            colors: {
+              brand: { lime: '#B8F279', dark: '#174D2B', light: '#DDF6C2' },
+              app: { bg: '#F4F5F3', card: '#FFFFFF', textMain: '#151515', textMuted: '#858585', border: '#EEEEEE' },
+              status: { success: '#2D9B57', error: '#D9534F' }
+            },
+            fontFamily: {
+              sans: ['Inter', 'sans-serif'],
+              display: ['Manrope', 'sans-serif'],
+            },
+            boxShadow: {
+              'soft': '0 4px 20px -2px rgba(0, 0, 0, 0.05)',
+              'card': '0 8px 30px -4px rgba(0, 0, 0, 0.03)',
+            },
+            borderRadius: {
+              '4xl': '2rem',
+            }
+          },
+        },
+      }
+    </script>
+    <!-- Load Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  </head>
+  <body class="bg-app-bg">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
