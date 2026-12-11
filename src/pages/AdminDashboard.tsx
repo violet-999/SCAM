@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Check, X, User, LogOut, Loader2, RefreshCw, Edit2, DollarSign, List } from 'lucide-react';
+import { Check, X, User, LogOut, Loader2, RefreshCw, Edit2, DollarSign, List, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export const AdminDashboard = () => {
   const [activeTab, setActiveTab] = useState<'pending' | 'users' | 'withdrawals' | 'transactions'>('pending');
   const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  
   const [pendingUsers, setPendingUsers] = useState<any[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
   const [withdrawals, setWithdrawals] = useState<any[]>([]);
@@ -21,19 +23,15 @@ export const AdminDashboard = () => {
   const fetchData = async () => {
     setLoading(true);
     
-    // 1. Fetch Pending
     const { data: pending } = await supabase.from('profiles').select('*').eq('payment_status', 'pending_approval');
     if (pending) setPendingUsers(pending);
 
-    // 2. Fetch All Users
     const { data: users } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
     if (users) setAllUsers(users);
 
-    // 3. Fetch Pending Withdrawals
     const { data: wds } = await supabase.from('transactions').select('*, profiles(email, full_name)').eq('type', 'withdrawal').eq('status', 'pending');
     if (wds) setWithdrawals(wds);
 
-    // 4. Fetch Recent Transactions
     const { data: txs } = await supabase.from('transactions').select('*, profiles(email)').order('created_at', { ascending: false }).limit(50);
     if (txs) setTransactions(txs);
 
@@ -42,12 +40,21 @@ export const AdminDashboard = () => {
 
   useEffect(() => { fetchData(); }, []);
 
-  const handleApproveUser = async (userId: string) => {
+  const handleApproveUser = async (userId: string, referredBy: string | null) => {
     setLoading(true);
     const { error } = await supabase.rpc('approve_user_and_reward_referrer', { target_user_id: userId });
-    if (error) alert('Error: ' + error.message);
-    else alert('User approved! Referral bonus paid if applicable.');
-    fetchData();
+    
+    if (error) {
+      alert('Error: ' + error.message);
+    } else {
+      if (referredBy) {
+        alert('✅ User approved! 850 RWF has been added to the referrer\'s balance.');
+      } else {
+        alert('✅ User approved! (No referrer found, so no bonus was paid).');
+      }
+      fetchData();
+    }
+    setLoading(false);
   };
 
   const handleRejectUser = async (userId: string) => {
@@ -80,6 +87,17 @@ export const AdminDashboard = () => {
     await supabase.auth.signOut();
     navigate('/login');
   };
+
+  // Search Filter Logic
+  const filteredUsers = allUsers.filter(u => {
+    const query = searchQuery.toLowerCase();
+    return (
+      (u.full_name && u.full_name.toLowerCase().includes(query)) ||
+      (u.email && u.email.toLowerCase().includes(query)) ||
+      (u.phone && u.phone.includes(query)) ||
+      (u.referral_code && u.referral_code.toLowerCase().includes(query))
+    );
+  });
 
   return (
     <div className="min-h-screen bg-app-bg p-4 md:p-8">
@@ -133,12 +151,16 @@ export const AdminDashboard = () => {
                       <p className="font-semibold text-app-textMain">{user.full_name || 'Unknown'}</p>
                       <p className="text-sm text-app-textMuted">{user.email}</p>
                       <p className="text-xs text-app-textMuted mt-1"><strong>Phone:</strong> {user.phone || 'N/A'}</p>
-                      <p className="text-[10px] text-app-textMuted mt-1 bg-app-card px-2 py-0.5 rounded border border-app-border inline-block">
-                        Ref ID: {user.referred_by || 'Direct Signup'}
+                      
+                      {/* VISUAL REFERRAL CHECK */}
+                      <p className={`text-[11px] font-bold mt-2 px-2 py-1 rounded-md inline-block ${
+                        user.referred_by ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
+                      }`}>
+                        {user.referred_by ? `Referred by ID: ${user.referred_by.slice(0,8)}...` : 'Direct Signup (No Referrer)'}
                       </p>
                     </div>
                     <div className="flex gap-2 w-full md:w-auto">
-                      <button onClick={() => handleApproveUser(user.id)} className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-status-success text-white rounded-lg font-semibold hover:bg-opacity-90">
+                      <button onClick={() => handleApproveUser(user.id, user.referred_by)} className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-status-success text-white rounded-lg font-semibold hover:bg-opacity-90">
                         <Check size={16} /> Approve
                       </button>
                       <button onClick={() => handleRejectUser(user.id)} className="flex-1 md:flex-none flex items-center justify-center gap-2 px-6 py-2 bg-status-error text-white rounded-lg font-semibold hover:bg-opacity-90">
@@ -152,31 +174,44 @@ export const AdminDashboard = () => {
           </div>
         )}
 
-        {/* TAB 2: ALL USERS & BALANCES */}
+        {/* TAB 2: ALL USERS & BALANCES (WITH SEARCH) */}
         {activeTab === 'users' && (
           <div className="bg-app-card rounded-3xl p-6 shadow-card border border-app-border">
-            <h2 className="text-lg font-bold text-app-textMain mb-4">Registered Users</h2>
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+              <h2 className="text-lg font-bold text-app-textMain">Registered Users</h2>
+              
+              {/* SEARCH BAR */}
+              <div className="relative w-full md:w-72">
+                <Search className="absolute left-3 top-2.5 text-app-textMuted" size={18} />
+                <input 
+                  type="text"
+                  placeholder="Search name, phone, ref code..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full bg-app-bg border border-app-border rounded-xl pl-10 pr-4 py-2 text-sm text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime"
+                />
+              </div>
+            </div>
+
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-app-border text-app-textMuted text-sm">
                     <th className="p-3">Name</th>
-                    <th className="p-3">Email</th>
-                    <th className="p-3">Status</th>
+                    <th className="p-3">Contact</th>
+                    <th className="p-3">Ref Code</th>
                     <th className="p-3">Balance</th>
                     <th className="p-3">Action</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {allUsers.map(u => (
+                  {filteredUsers.map(u => (
                     <tr key={u.id} className="border-b border-app-border/50 hover:bg-app-bg">
                       <td className="p-3 text-sm font-semibold">{u.full_name || 'N/A'}</td>
-                      <td className="p-3 text-sm text-app-textMuted">{u.email}</td>
-                      <td className="p-3">
-                        <span className={`text-xs px-2 py-1 rounded-md font-bold ${
-                          u.payment_status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
-                        }`}>{u.payment_status}</span>
+                      <td className="p-3 text-xs text-app-textMuted">
+                        {u.email}<br/>{u.phone}
                       </td>
+                      <td className="p-3 text-xs font-mono bg-app-bg rounded">{u.referral_code || 'N/A'}</td>
                       <td className="p-3 text-sm font-bold text-brand-dark">{Number(u.balance).toLocaleString()} RWF</td>
                       <td className="p-3">
                         <button onClick={() => { setEditingUser(u); setNewBalance(u.balance); }} className="p-2 text-brand-dark hover:bg-brand-lime/20 rounded-lg">
@@ -185,6 +220,9 @@ export const AdminDashboard = () => {
                       </td>
                     </tr>
                   ))}
+                  {filteredUsers.length === 0 && (
+                    <tr><td colSpan={5} className="text-center py-6 text-app-textMuted">No users found matching "{searchQuery}"</td></tr>
+                  )}
                 </tbody>
               </table>
             </div>

@@ -13,6 +13,7 @@ export const Register: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   
+  // Extract the ref code from the URL (e.g., ?ref=OAZ123)
   const refCode = searchParams.get('ref');
   const navigate = useNavigate();
 
@@ -30,21 +31,22 @@ export const Register: React.FC = () => {
     try {
       let referrerId = null;
       
+      // 1. If there is a ref code, use the secure RPC to find the referrer's ID
+      // This bypasses the RLS policy that blocks logged-out users from reading profiles
       if (refCode) {
-        const { data: referrer, error: refError } = await supabase
-          .from('profiles')
-          .select('id')
-          .eq('referral_code', refCode)
-          .single();
-          
-        if (referrer) {
-          referrerId = referrer.id;
-          console.log("Successfully linked to referrer ID:", referrerId);
+        const { data, error: rpcError } = await supabase.rpc('get_referrer_id', { 
+          ref_code: refCode 
+        });
+        
+        if (data) {
+          referrerId = data;
+          console.log("✅ Referrer found! ID:", referrerId);
         } else {
-          console.error("Could not find a user with referral code:", refCode);
+          console.log("❌ Invalid referral code:", refCode);
         }
       }
 
+      // 2. Sign up the user and pass the referred_by UUID
       const { error } = await supabase.auth.signUp({
         email: email.toLowerCase().trim(),
         password,
@@ -52,7 +54,7 @@ export const Register: React.FC = () => {
           data: {
             full_name: fullName,
             phone: phone,
-            referred_by: referrerId,
+            referred_by: referrerId, // Sent to Supabase Trigger
           },
           emailRedirectTo: `${window.location.origin}/verify-email`,
         },
@@ -93,6 +95,7 @@ export const Register: React.FC = () => {
 
         <form onSubmit={handleRegister} className="flex flex-col gap-3 sm:gap-4">
           
+          {/* Full Name */}
           <div className="relative flex items-center">
             <User className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -105,6 +108,7 @@ export const Register: React.FC = () => {
             />
           </div>
 
+          {/* Email */}
           <div className="relative flex items-center">
             <Mail className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -117,6 +121,7 @@ export const Register: React.FC = () => {
             />
           </div>
 
+          {/* Phone */}
           <div className="relative flex items-center">
             <Phone className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -129,6 +134,7 @@ export const Register: React.FC = () => {
             />
           </div>
 
+          {/* Password */}
           <div className="relative flex items-center">
             <Lock className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -149,6 +155,7 @@ export const Register: React.FC = () => {
             </button>
           </div>
 
+          {/* Submit Button */}
           <button 
             type="submit" 
             disabled={loading} 
