@@ -19,59 +19,110 @@ export const Register: React.FC = () => {
     setError(null);
 
     try {
+      let referrerId = null;
+      
+      // 1. Get the ref code from the URL (?ref=OAZ...)
       const urlParams = new URLSearchParams(window.location.search);
       const refCode = urlParams.get('ref');
-      let referredBy = null;
 
+      // 2. If there is a code, find the UUID of the person who owns it
       if (refCode) {
-        const { data: referrer } = await supabase.from('profiles').select('id').eq('referral_code', refCode).single();
-        if (referrer) referredBy = referrer.id;
+        const { data: referrer, error: refError } = await supabase
+          .from('profiles')
+          .select('id')
+          .eq('referral_code', refCode)
+          .single();
+          
+        if (referrer) {
+          referrerId = referrer.id;
+        }
       }
 
+      // 3. Sign up user and pass the referred_by UUID
       const { error } = await supabase.auth.signUp({
         email: email.toLowerCase().trim(),
         password,
         options: {
-          data: { full_name: fullName, phone: phone, referred_by: referredBy },
+          data: {
+            full_name: fullName,
+            phone: phone,
+            referred_by: referrerId, // <--- THIS IS THE MAGIC FOR REFERRALS
+          },
           emailRedirectTo: `${window.location.origin}/verify-email`,
         },
       });
 
       if (error) throw error;
-      alert('Registration successful! Please check your email to verify.');
+      
+      alert('Registration successful! Please check your email to verify your account.');
       navigate('/login');
+      
     } catch (err: any) {
-      setError(err.message || 'Failed to register');
+      setError(err.message || 'Failed to register. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-app-bg p-4">
-      <div className="w-full max-w-md bg-app-card p-8 rounded-3xl shadow-card border border-app-border">
-        <h2 className="text-3xl font-bold text-app-textMain text-center mb-6">Create Account</h2>
-        {error && <div className="bg-red-50 text-red-600 p-3 rounded-xl mb-4 text-sm">{error}</div>}
+    <div className="min-h-screen flex items-center justify-center bg-app-bg p-4 sm:p-6">
+      <div className="w-full max-w-md bg-app-card p-5 sm:p-8 rounded-3xl shadow-card border border-app-border">
         
-        <form onSubmit={handleRegister} className="flex flex-col gap-4">
-          <div className="relative">
-            <User className="absolute left-4 top-3.5 text-app-textMuted" size={18} />
-            <input type="text" placeholder="Full Name" value={fullName} onChange={(e) => setFullName(e.target.value)} required className="w-full bg-app-bg border border-app-border rounded-xl pl-11 pr-4 py-3 text-app-textMain" />
+        <div className="text-center mb-6 sm:mb-8">
+          <h2 className="text-2xl sm:text-3xl font-bold text-app-textMain mb-1 sm:mb-2">Create Account</h2>
+          <p className="text-app-textMuted text-xs sm:text-sm">Join OAZIS and start building your future.</p>
+        </div>
+
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-600 px-3 py-2.5 sm:px-4 sm:py-3 rounded-xl mb-4 text-xs sm:text-sm">
+            {error}
+          </div>
+        )}
+
+        <form onSubmit={handleRegister} className="flex flex-col gap-3 sm:gap-4">
+          
+          {/* Full Name */}
+          <div className="relative flex items-center">
+            <User className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
+            <input 
+              type="text" 
+              placeholder="Full Name" 
+              value={fullName} 
+              onChange={(e) => setFullName(e.target.value)} 
+              required 
+              className="w-full bg-app-bg border border-app-border rounded-xl pl-10 sm:pl-11 pr-4 py-2.5 sm:py-3 text-sm sm:text-base text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime transition-all" 
+            />
           </div>
 
-          <div className="relative">
-            <Mail className="absolute left-4 top-3.5 text-app-textMuted" size={18} />
-            <input type="email" placeholder="Email Address" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full bg-app-bg border border-app-border rounded-xl pl-11 pr-4 py-3 text-app-textMain" />
+          {/* Email */}
+          <div className="relative flex items-center">
+            <Mail className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
+            <input 
+              type="email" 
+              placeholder="Email Address" 
+              value={email} 
+              onChange={(e) => setEmail(e.target.value)} 
+              required 
+              className="w-full bg-app-bg border border-app-border rounded-xl pl-10 sm:pl-11 pr-4 py-2.5 sm:py-3 text-sm sm:text-base text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime transition-all" 
+            />
           </div>
 
-          <div className="relative">
-            <Phone className="absolute left-4 top-3.5 text-app-textMuted" size={18} />
-            <input type="tel" placeholder="Phone Number" value={phone} onChange={(e) => setPhone(e.target.value)} required className="w-full bg-app-bg border border-app-border rounded-xl pl-11 pr-4 py-3 text-app-textMain" />
+          {/* Phone */}
+          <div className="relative flex items-center">
+            <Phone className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
+            <input 
+              type="tel" 
+              placeholder="Phone Number" 
+              value={phone} 
+              onChange={(e) => setPhone(e.target.value)} 
+              required 
+              className="w-full bg-app-bg border border-app-border rounded-xl pl-10 sm:pl-11 pr-4 py-2.5 sm:py-3 text-sm sm:text-base text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime transition-all" 
+            />
           </div>
 
-          {/* PASSWORD FIELD */}
-          <div className="relative">
-            <Lock className="absolute left-4 top-3.5 text-app-textMuted" size={18} />
+          {/* Password */}
+          <div className="relative flex items-center">
+            <Lock className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
               type={showPassword ? 'text' : 'password'} 
               placeholder="Password (Min 6 chars)" 
@@ -79,20 +130,29 @@ export const Register: React.FC = () => {
               onChange={(e) => setPassword(e.target.value)} 
               required 
               minLength={6}
-              className="w-full bg-app-bg border border-app-border rounded-xl pl-11 pr-12 py-3 text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime" 
+              className="w-full bg-app-bg border border-app-border rounded-xl pl-10 sm:pl-11 pr-10 sm:pr-12 py-2.5 sm:py-3 text-sm sm:text-base text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime transition-all" 
             />
-            <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-4 top-3.5 text-app-textMuted">
-              {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+            <button 
+              type="button" 
+              onClick={() => setShowPassword(!showPassword)} 
+              className="absolute right-3.5 sm:right-4 text-app-textMuted hover:text-app-textMain transition-colors"
+            >
+              {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
 
-          <button type="submit" disabled={loading} className="w-full bg-brand-dark text-white py-3.5 rounded-xl font-bold mt-2 flex justify-center items-center gap-2">
-            {loading ? <Loader2 className="animate-spin" /> : <>Sign Up <ArrowRight size={18} /></>}
+          {/* Submit Button */}
+          <button 
+            type="submit" 
+            disabled={loading} 
+            className="w-full bg-brand-dark text-white py-3 sm:py-3.5 rounded-xl text-sm sm:text-base font-bold mt-2 flex justify-center items-center gap-2 hover:bg-opacity-90 transition-all disabled:opacity-70"
+          >
+            {loading ? <Loader2 className="animate-spin" size={18} /> : <>Sign Up <ArrowRight size={18} /></>}
           </button>
         </form>
 
-        <p className="text-center text-app-textMuted mt-6">
-          Already have an account? <Link to="/login" className="text-brand-dark dark:text-brand-lime font-bold">Log in</Link>
+        <p className="text-center text-app-textMuted text-xs sm:text-sm mt-6">
+          Already have an account? <Link to="/login" className="text-brand-dark dark:text-brand-lime font-bold hover:underline">Log in</Link>
         </p>
       </div>
     </div>
