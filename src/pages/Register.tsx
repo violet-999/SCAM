@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Mail, Lock, Eye, EyeOff, Loader2, ArrowRight, User, Phone } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 export const Register: React.FC = () => {
+  const [searchParams] = useSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
@@ -11,7 +12,15 @@ export const Register: React.FC = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  
+  const refCode = searchParams.get('ref');
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (refCode) {
+      console.log("Referral code detected in URL:", refCode);
+    }
+  }, [refCode]);
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,11 +30,6 @@ export const Register: React.FC = () => {
     try {
       let referrerId = null;
       
-      // 1. Get the ref code from the URL (?ref=OAZ...)
-      const urlParams = new URLSearchParams(window.location.search);
-      const refCode = urlParams.get('ref');
-
-      // 2. If there is a code, find the UUID of the person who owns it
       if (refCode) {
         const { data: referrer, error: refError } = await supabase
           .from('profiles')
@@ -35,10 +39,12 @@ export const Register: React.FC = () => {
           
         if (referrer) {
           referrerId = referrer.id;
+          console.log("Successfully linked to referrer ID:", referrerId);
+        } else {
+          console.error("Could not find a user with referral code:", refCode);
         }
       }
 
-      // 3. Sign up user and pass the referred_by UUID
       const { error } = await supabase.auth.signUp({
         email: email.toLowerCase().trim(),
         password,
@@ -46,7 +52,7 @@ export const Register: React.FC = () => {
           data: {
             full_name: fullName,
             phone: phone,
-            referred_by: referrerId, // <--- THIS IS THE MAGIC FOR REFERRALS
+            referred_by: referrerId,
           },
           emailRedirectTo: `${window.location.origin}/verify-email`,
         },
@@ -70,7 +76,13 @@ export const Register: React.FC = () => {
         
         <div className="text-center mb-6 sm:mb-8">
           <h2 className="text-2xl sm:text-3xl font-bold text-app-textMain mb-1 sm:mb-2">Create Account</h2>
-          <p className="text-app-textMuted text-xs sm:text-sm">Join OAZIS and start building your future.</p>
+          {refCode ? (
+            <p className="text-status-success text-xs sm:text-sm font-semibold">
+              🎉 You were invited by a friend!
+            </p>
+          ) : (
+            <p className="text-app-textMuted text-xs sm:text-sm">Join OAZIS and start building your future.</p>
+          )}
         </div>
 
         {error && (
@@ -81,7 +93,6 @@ export const Register: React.FC = () => {
 
         <form onSubmit={handleRegister} className="flex flex-col gap-3 sm:gap-4">
           
-          {/* Full Name */}
           <div className="relative flex items-center">
             <User className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -94,7 +105,6 @@ export const Register: React.FC = () => {
             />
           </div>
 
-          {/* Email */}
           <div className="relative flex items-center">
             <Mail className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -107,7 +117,6 @@ export const Register: React.FC = () => {
             />
           </div>
 
-          {/* Phone */}
           <div className="relative flex items-center">
             <Phone className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -120,7 +129,6 @@ export const Register: React.FC = () => {
             />
           </div>
 
-          {/* Password */}
           <div className="relative flex items-center">
             <Lock className="absolute left-3.5 sm:left-4 text-app-textMuted" size={16} />
             <input 
@@ -141,7 +149,6 @@ export const Register: React.FC = () => {
             </button>
           </div>
 
-          {/* Submit Button */}
           <button 
             type="submit" 
             disabled={loading} 

@@ -9,14 +9,11 @@ export const Referrals = () => {
   const [referrals, setReferrals] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // Generate link, fallback to empty string if code isn't loaded yet
   const referralCode = profile?.referral_code || '';
   const referralLink = referralCode ? `https://oazis.dpdns.org/register?ref=${referralCode}` : '';
 
   const copyToClipboard = () => {
     if (!referralLink) return;
-    
-    // Fallback for older browsers/mobile
     try {
       navigator.clipboard.writeText(referralLink);
       setCopied(true);
@@ -28,8 +25,6 @@ export const Referrals = () => {
 
   const handleShare = async () => {
     if (!referralLink) return;
-    
-    // Native Mobile Share (WhatsApp, SMS, etc.)
     if (navigator.share) {
       try {
         await navigator.share({
@@ -38,10 +33,9 @@ export const Referrals = () => {
           url: referralLink,
         });
       } catch (err) {
-        console.log('Share canceled or failed', err);
+        console.log('Share canceled', err);
       }
     } else {
-      // Fallback to copy if share isn't supported
       copyToClipboard();
     }
   };
@@ -50,7 +44,7 @@ export const Referrals = () => {
     const fetchReferrals = async () => {
       if (!profile?.id) return;
       
-      const { data, error } = await supabase
+      const { data } = await supabase
         .from('profiles')
         .select('id, full_name, email, payment_status, created_at')
         .eq('referred_by', profile.id);
@@ -62,7 +56,6 @@ export const Referrals = () => {
     fetchReferrals();
   }, [profile?.id]);
 
-  // Calculate stats
   const totalInvited = referrals.length;
   const approvedCount = referrals.filter(r => r.payment_status === 'approved').length;
   const totalEarned = approvedCount * 850;
@@ -77,8 +70,6 @@ export const Referrals = () => {
 
   return (
     <div className="max-w-4xl mx-auto space-y-4 sm:space-y-6">
-      
-      {/* Invite Card */}
       <div className="bg-app-card rounded-3xl p-5 sm:p-8 shadow-card border border-app-border text-center">
         <div className="w-12 h-12 sm:w-16 sm:h-16 bg-brand-lime rounded-full flex items-center justify-center mx-auto mb-3 sm:mb-4">
           <Users size={24} className="text-brand-dark sm:hidden" />
@@ -92,7 +83,6 @@ export const Referrals = () => {
         {referralLink ? (
           <div className="flex flex-col items-center gap-3 max-w-lg mx-auto">
             <div className="flex flex-col sm:flex-row w-full gap-2 sm:gap-3">
-              {/* Read-Only Input with auto-select */}
               <input 
                 type="text" 
                 readOnly 
@@ -101,7 +91,6 @@ export const Referrals = () => {
                 className="w-full bg-app-bg border border-app-border rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 text-xs sm:text-sm text-app-textMain focus:outline-none focus:ring-2 focus:ring-brand-lime cursor-pointer"
                 title="Tap to select all"
               />
-              
               <div className="flex gap-2 w-full sm:w-auto">
                 <button 
                   onClick={copyToClipboard}
@@ -110,7 +99,6 @@ export const Referrals = () => {
                   {copied ? <CheckCircle2 size={16} /> : <Copy size={16} />} 
                   {copied ? 'Copied!' : 'Copy'}
                 </button>
-
                 <button 
                   onClick={handleShare}
                   className="flex-1 sm:flex-none bg-app-bg text-app-textMain border border-app-border px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl text-sm font-bold flex items-center justify-center gap-2 hover:bg-gray-50 transition-all"
@@ -119,9 +107,6 @@ export const Referrals = () => {
                 </button>
               </div>
             </div>
-            <p className="text-[10px] sm:text-xs text-app-textMuted">
-              Code: <span className="font-bold text-brand-dark">{referralCode}</span>
-            </p>
           </div>
         ) : (
           <div className="bg-red-50 text-red-600 p-3 rounded-xl text-sm max-w-md mx-auto">
@@ -130,7 +115,6 @@ export const Referrals = () => {
         )}
       </div>
 
-      {/* Stats Cards */}
       <div className="bg-app-card rounded-3xl p-5 sm:p-6 shadow-card border border-app-border">
         <h3 className="font-bold text-base sm:text-lg text-app-textMain mb-3 sm:mb-4">Your Referral Stats</h3>
         <div className="grid grid-cols-3 gap-2 sm:gap-4 text-center">
@@ -149,7 +133,6 @@ export const Referrals = () => {
         </div>
       </div>
       
-      {/* Referred Friends List */}
       <div className="bg-app-card rounded-3xl p-5 sm:p-6 shadow-card border border-app-border">
         <h3 className="font-bold text-base sm:text-lg text-app-textMain mb-3 sm:mb-4">Referred Friends</h3>
         {referrals.length === 0 ? (

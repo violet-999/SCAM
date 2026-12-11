@@ -19,8 +19,6 @@ export const AdminDashboard = () => {
 
   const handleApprove = async (userId: string) => {
     setLoading(true);
-    
-    // CALL THE NEW DATABASE FUNCTION
     const { error } = await supabase.rpc('approve_user_and_reward_referrer', { target_user_id: userId });
     
     if (error) {
@@ -59,7 +57,7 @@ export const AdminDashboard = () => {
           </div>
         </div>
         
-        <div className="bg-app-card rounded-3xl p-6 shadow-card">
+        <div className="bg-app-card rounded-3xl p-6 shadow-card border border-app-border">
           <h2 className="text-xl font-semibold text-app-textMain mb-6">Pending Approvals</h2>
           
           {loading ? (
