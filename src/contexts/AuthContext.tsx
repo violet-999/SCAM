@@ -2,11 +2,23 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
+// Define the shape of our Profile data
+export interface Profile {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  payment_status: 'unpaid' | 'pending_approval' | 'approved';
+  is_admin: boolean;
+  created_at?: string;
+}
+
 interface AuthContextType {
   session: Session | null;
   user: User | null;
-  profile: any | null; // We will store the user's profile (including payment status) here
+  profile: Profile | null;
   loading: boolean;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -14,30 +26,93 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   profile: null,
   loading: true,
+  refreshProfile: async () => {},
 });
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
   const [user, setUser] = useState<User | null>(null);
-  const [profile, setProfile] = useState<any | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  // Function to fetch the profile from the database
+  const fetchProfile = async (userId: string, userEmail?: string) => {
+    try {
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', userId)
+        .single();
+
+      if (error) {
+        // If profile doesn't exist yet (Race condition during signup), create it manually
+        if (error.code === 'PGRST116') {
+          const isAdmin = userEmail === 'imheritier9@gmail.com';
+          
+          const { data: newProfile, error: insertError } = await supabase
+            .from('profiles')
+            .insert([{ 
+              id: userId, 
+              email: userEmail || '', 
+              full_name: userEmail?.split('@')[0] || 'New User',
+              payment_status: isAdmin ? 'approved' : 'unpaid', 
+              is_admin: isAdmin 
+            }])
+            .select()
+            .single();
+            
+          if (!insertError && newProfile) {
+            setProfile(newProfile as Profile);
+          } else {
+            console.error('Failed to auto-create profile:', insertError);
+          }
+        } else {
+          console.error('Error fetching profile:', error.message);
+        }
+      } else if (data) {
+        // FAILSAFE: Force admin flag for your email to prevent routing to payment
+        if (userEmail === 'imheritier9@gmail.com') {
+          data.is_admin = true;
+          data.payment_status = 'approved'; 
+        }
+        setProfile(data as Profile);
+      }
+    } catch (err) {
+      console.error('Unexpected error fetching profile:', err);
+    } finally {
+      // ALWAYS stop loading, no matter what happens
+      setLoading(false);
+    }
+  };
+
+  // Allow components (like the Payment page) to manually trigger a profile refresh
+  const refreshProfile = async () => {
+    if (user) {
+      await fetchProfile(user.id, user.email);
+    }
+  };
+
   useEffect(() => {
-    // 1. Get initial session
+    // 1. Check for active session on initial load
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setUser(session?.user ?? null);
-      if (session?.user) fetchProfile(session.user.id);
-      else setLoading(false);
+      
+      if (session?.user) {
+        fetchProfile(session.user.id, session.user.email);
+      } else {
+        setLoading(false);
+      }
     });
 
-    // 2. Listen for auth changes
-    const { data: authListener } = supabase.auth.onAuthStateChange(
+    // 2. Listen for auth changes (login, logout, email verification)
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
         setSession(session);
         setUser(session?.user ?? null);
+        
         if (session?.user) {
-          await fetchProfile(session.user.id);
+          await fetchProfile(session.user.id, session.user.email);
         } else {
           setProfile(null);
           setLoading(false);
@@ -46,23 +121,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
 
     return () => {
-      authListener.subscription.unsubscribe();
+      subscription.unsubscribe();
     };
   }, []);
 
-  const fetchProfile = async (userId: string) => {
-    // In a real app, you would fetch from a 'profiles' table
-    // For now, we simulate that the user has NOT paid until we implement the backend
-    // This will be updated in the next step
-    setProfile({ id: userId, has_paid_investment: false });
-    setLoading(false);
-  };
-
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading }}>
+    <AuthContext.Provider value={{ session, user, profile, loading, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
 };
 
-export const useAuth = () => useContext(AuthContext);
+export const useAuth = () => {
+  const context = useContext(AuthContext);
+  if (context === undefined) {
+    throw new Error('useAuth must be used within an AuthProvider');
+  }
+  return context;
+};

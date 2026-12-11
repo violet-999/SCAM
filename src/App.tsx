@@ -7,67 +7,112 @@ import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { Register } from './pages/Register';
 import { Payment } from './pages/Payment';
+import { AdminDashboard } from './pages/AdminDashboard';
 import { VerifyEmail } from './pages/VerifyEmail';
 
-// --- Protected Route Logic ---
-const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { session, profile, loading } = useAuth();
+const ADMIN_EMAIL = 'imheritier9@gmail.com';
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-app-bg">
-        <div className="w-12 h-12 border-4 border-brand-lime border-t-brand-dark rounded-full animate-spin"></div>
-      </div>
-    );
-  }
-  
-  // 1. If no session, redirect to login
+const LoadingScreen = () => (
+  <div className="min-h-screen flex items-center justify-center bg-app-bg">
+    <div className="w-10 h-10 border-4 border-brand-lime border-t-brand-dark rounded-full animate-spin"></div>
+  </div>
+);
+
+// Helper function to check admin safely
+const checkIsAdmin = (userEmail?: string, profileIsAdmin?: boolean) => {
+  return userEmail?.toLowerCase().trim() === ADMIN_EMAIL || profileIsAdmin === true;
+};
+
+const RootRedirect = () => {
+  const { session, user, profile, loading } = useAuth();
+
+  if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
+  
+  if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
+  if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
+  
+  return <Navigate to="/payment" replace />;
+};
 
-  // 2. If session exists but user hasn't paid the mandatory investment, redirect to payment
-  // (We check !profile.investment_paid based on the Supabase database schema we set up)
-  if (profile && !profile.investment_paid) {
+const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { session, user, profile, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
+  
+  if (session) {
+    if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
+    if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
     return <Navigate to="/payment" replace />;
   }
-
-  // 3. User is fully authenticated and paid
   return <>{children}</>;
 };
 
-// --- Main App Routes ---
+const PaymentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { session, user, profile, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
+  
+  if (!session) return <Navigate to="/login" replace />;
+  
+  // Admin should NEVER see the payment page
+  if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
+  
+  if (profile?.payment_status === 'approved') return <Navigate to="/dashboard" replace />;
+  
+  return <>{children}</>;
+};
+
+const DashboardRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { session, user, profile, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
+  
+  if (!session) return <Navigate to="/login" replace />;
+  
+  // Admin goes to admin portal
+  if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
+  
+  // Unapproved users go to payment
+  if (profile?.payment_status !== 'approved') return <Navigate to="/payment" replace />;
+  
+  return <>{children}</>;
+};
+
+const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { session, user, profile, loading } = useAuth();
+  if (loading) return <LoadingScreen />;
+  
+  if (!session) return <Navigate to="/login" replace />;
+  
+  if (!checkIsAdmin(user?.email, profile?.is_admin)) {
+    return <Navigate to="/dashboard" replace />;
+  }
+  
+  return <>{children}</>;
+};
+
 const AppContent: React.FC = () => {
   return (
     <Routes>
-      {/* Public Routes */}
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
+      <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/verify-email" element={<VerifyEmail />} />
-
-      {/* Semi-Protected Route (Requires Login but not Payment) */}
-      <Route path="/payment" element={<Payment />} />
-
-      {/* Fully Protected Dashboard Routes */}
+      <Route path="/payment" element={<PaymentRoute><Payment /></PaymentRoute>} />
+      <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
       <Route
         path="/dashboard"
         element={
-          <ProtectedRoute>
+          <DashboardRoute>
             <DashboardLayout>
               <Dashboard />
             </DashboardLayout>
-          </ProtectedRoute>
+          </DashboardRoute>
         }
       />
-
-      {/* Redirect root to dashboard (ProtectedRoute will bounce to login if not authed) */}
-      <Route path="/" element={<Navigate to="/dashboard" replace />} />
-      
-      {/* Catch-all for 404 */}
-      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
 
-// --- Root App Component ---
 const App: React.FC = () => {
   return (
     <ThemeProvider>

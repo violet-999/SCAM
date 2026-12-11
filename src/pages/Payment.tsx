@@ -2,69 +2,88 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { ShieldCheck, CheckCircle2, Loader2, LogOut } from 'lucide-react';
 
-export const Payment = () => {
-  const [momoNumber, setMomoNumber] = useState('');
+export const Payment: React.FC = () => {
   const [loading, setLoading] = useState(false);
-  const { user } = useAuth();
+  const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const INVESTMENT_AMOUNT = 4700;
 
-  const handlePayment = async () => {
+  const handleFinish = async () => {
+    if (!user) return;
     setLoading(true);
-    // --- MTN MOMO INTEGRATION ---
-    // This is where you will call your backend Edge Function to initiate the payment
-    // We will implement this once you provide the MTN API details
-    console.log(`Initiating payment of ${INVESTMENT_AMOUNT} RWF for ${momoNumber}`);
+
+    // Update status to pending_approval
+    await supabase.from('profiles').update({ payment_status: 'pending_approval' }).eq('id', user.id);
     
-    // For now, we simulate a successful payment after 2 seconds
-    setTimeout(async () => {
-      // In the real app, this update would be handled by a webhook/callback from MTN
-      // to update the user's profile in the database
-      alert('Payment simulated as successful! (MTN API pending)');
-      
-      // Navigate the user to the dashboard
-      navigate('/dashboard');
-      setLoading(false);
-    }, 2000);
+    // Refresh local state so UI updates to "Waiting" screen
+    await refreshProfile();
+    setLoading(false);
   };
 
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    navigate('/login');
+  };
+
+  // If they clicked Finish and are waiting for Admin approval
+  if (profile?.payment_status === 'pending_approval') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-app-bg p-4">
+        <div className="max-w-md w-full bg-app-card p-8 rounded-3xl shadow-card text-center">
+          <Loader2 size={48} className="text-brand-lime animate-spin mx-auto mb-6" />
+          <h2 className="text-2xl font-bold mb-2">Verification Pending</h2>
+          <p className="text-app-textMuted mb-6">
+            The Admin is verifying your payment. Please wait a moment.
+          </p>
+          <div className="flex flex-col gap-3">
+            <button onClick={() => refreshProfile()} className="text-brand-dark font-semibold underline">
+              Check Status Again
+            </button>
+            <button onClick={handleLogout} className="text-red-500 font-medium text-sm flex items-center justify-center gap-2 mt-4 hover:underline">
+              <LogOut size={16} /> Back to Login
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-app-bg">
-      <div className="w-full max-w-md bg-app-card p-8 rounded-3xl shadow-card text-center">
-        <div className="w-16 h-16 bg-brand-lime rounded-full flex items-center justify-center mx-auto mb-6">
-          <span className="text-2xl">💸</span>
-        </div>
-        <h1 className="text-2xl font-bold mb-2">Activate Your Account</h1>
-        <p className="text-app-textMuted mb-6">
-          To access your OASIS dashboard, please complete your mandatory initial investment.
-        </p>
-
-        <div className="bg-app-bg p-6 rounded-xl mb-6">
-          <p className="text-sm text-app-textMuted mb-1">Investment Amount</p>
-          <p className="text-3xl font-bold text-brand-dark">{INVESTMENT_AMOUNT.toLocaleString()} RWF</p>
+    <div className="min-h-screen flex items-center justify-center bg-app-bg p-4">
+      <div className="max-w-md w-full bg-app-card p-8 rounded-3xl shadow-card relative">
+        <div className="text-center mb-8">
+          <div className="w-16 h-16 bg-brand-lime rounded-full flex items-center justify-center mx-auto mb-4">
+            <ShieldCheck size={32} className="text-brand-dark" />
+          </div>
+          <h1 className="text-2xl font-bold text-app-textMain">Activate OAZIS Account</h1>
+          <p className="text-app-textMuted text-sm mt-2">Complete your initial investment to unlock your dashboard.</p>
         </div>
 
-        <div className="flex flex-col gap-4 mb-6">
-          <input
-            type="tel"
-            placeholder="MTN Mobile Money Number"
-            value={momoNumber}
-            onChange={(e) => setMomoNumber(e.target.value)}
-            className="w-full bg-app-bg border border-app-border rounded-xl px-4 py-3 text-center focus:outline-none focus:ring-2 focus:ring-brand-lime"
-          />
-          <button
-            onClick={handlePayment}
-            disabled={loading || !momoNumber}
-            className="w-full bg-brand-dark text-white py-3 rounded-xl font-medium hover:bg-opacity-90 transition-all"
+        <div className="bg-brand-light/30 border border-brand-lime p-5 rounded-2xl mb-6 text-center">
+          <p className="text-sm font-medium text-brand-dark mb-2">To pay 4,700 RWF, dial this USSD code on your MTN phone:</p>
+          <div className="text-xl font-bold font-mono text-brand-dark tracking-wider mb-2">*182*1*2*0729179533*4700#</div>
+          <p className="text-xs text-brand-dark/70">After confirming, click the button below.</p>
+        </div>
+
+        <button 
+          onClick={handleFinish} 
+          disabled={loading} 
+          className="w-full bg-brand-dark text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} 
+          I Have Finished Paying
+        </button>
+
+        {/* Back to Login Button */}
+        <div className="mt-6 text-center border-t border-app-border pt-4">
+          <button 
+            onClick={handleLogout} 
+            className="text-app-textMuted hover:text-red-500 text-sm font-medium flex items-center justify-center gap-2 w-full transition-colors"
           >
-            {loading ? 'Processing...' : `Pay ${INVESTMENT_AMOUNT.toLocaleString()} RWF`}
+            <LogOut size={16} /> Back to Login
           </button>
         </div>
-        
-        <p className="text-xs text-app-textMuted">
-          A payment prompt will be sent to your phone. Please enter your PIN to confirm.
-        </p>
       </div>
     </div>
   );
