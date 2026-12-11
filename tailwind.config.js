@@ -1,8 +1,9 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: 'class', // This tells Tailwind to look for the .dark class
   content: [
     "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}", // CRITICAL: Must match your file structure
+    "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
     extend: {
@@ -13,11 +14,11 @@ export default {
           light: '#DDF6C2',
         },
         app: {
-          bg: '#F4F5F3',
-          card: '#FFFFFF',
-          textMain: '#151515',
-          textMuted: '#858585',
-          border: '#EEEEEE',
+          bg: 'var(--app-bg)',
+          card: 'var(--app-card)',
+          textMain: 'var(--app-text-main)',
+          textMuted: 'var(--app-text-muted)',
+          border: 'var(--app-border)',
         },
         status: {
           success: '#2D9B57',

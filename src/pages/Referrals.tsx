@@ -1,10 +1,13 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { Copy, CheckCircle2, Users } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { Copy, CheckCircle2, Users, Loader2 } from 'lucide-react';
 
 export const Referrals = () => {
   const { profile } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [referrals, setReferrals] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const referralLink = `https://oazis.dpdns.org/register?ref=${profile?.referral_code || 'OAZ123'}`;
 
@@ -14,6 +17,28 @@ export const Referrals = () => {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  useEffect(() => {
+    const fetchReferrals = async () => {
+      if (!profile) return;
+      
+      // Fetch users who were referred by this user
+      const { data, error } = await supabase
+        .from('profiles')
+        .select('id, full_name, email, payment_status, created_at')
+        .eq('referred_by', profile.id);
+
+      if (data) setReferrals(data);
+      setLoading(false);
+    };
+    fetchReferrals();
+  }, [profile]);
+
+  const approvedCount = referrals.filter(r => r.payment_status === 'approved').length;
+  const pendingCount = referrals.filter(r => r.payment_status !== 'approved').length;
+  const totalEarned = approvedCount * 850;
+
+  if (loading) return <div className="p-10 text-center"><Loader2 className="animate-spin mx-auto text-brand-dark" size={32} /></div>;
+
   return (
     <div className="max-w-4xl mx-auto space-y-6">
       <div className="bg-app-card rounded-3xl p-8 shadow-card border border-app-border text-center">
@@ -21,14 +46,14 @@ export const Referrals = () => {
           <Users size={32} className="text-brand-dark" />
         </div>
         <h1 className="text-2xl font-bold text-app-textMain mb-2">Invite & Earn</h1>
-        <p className="text-app-textMuted mb-6">Earn 800 RWF for every friend who joins and gets approved.</p>
+        <p className="text-app-textMuted mb-6">Earn 850 RWF for every friend who joins and gets approved.</p>
         
         <div className="flex flex-col md:flex-row items-center justify-center gap-4 max-w-lg mx-auto">
           <input 
             type="text" 
             readOnly 
             value={referralLink} 
-            className="w-full bg-app-bg border border-app-border rounded-xl px-4 py-3 text-app-textMuted text-sm"
+            className="w-full bg-app-bg border border-app-border rounded-xl px-4 py-3 text-app-textMuted text-sm focus:outline-none"
           />
           <button 
             onClick={copyToClipboard}
@@ -44,18 +69,42 @@ export const Referrals = () => {
         <h3 className="font-bold text-lg text-app-textMain mb-4">Your Referral Stats</h3>
         <div className="grid grid-cols-3 gap-4 text-center">
           <div className="bg-app-bg p-4 rounded-xl">
-            <p className="text-2xl font-bold text-app-textMain">0</p>
+            <p className="text-2xl font-bold text-app-textMain">{referrals.length}</p>
             <p className="text-xs text-app-textMuted font-medium">Total Invited</p>
           </div>
           <div className="bg-app-bg p-4 rounded-xl">
-            <p className="text-2xl font-bold text-status-success">0</p>
+            <p className="text-2xl font-bold text-status-success">{approvedCount}</p>
             <p className="text-xs text-app-textMuted font-medium">Approved</p>
           </div>
           <div className="bg-app-bg p-4 rounded-xl">
-            <p className="text-2xl font-bold text-brand-dark">0 RWF</p>
+            <p className="text-2xl font-bold text-brand-dark">{totalEarned.toLocaleString()} RWF</p>
             <p className="text-xs text-app-textMuted font-medium">Earned</p>
           </div>
         </div>
+      </div>
+      
+      {/* List of Referred Users */}
+      <div className="bg-app-card rounded-3xl p-6 shadow-card border border-app-border">
+        <h3 className="font-bold text-lg text-app-textMain mb-4">Referred Friends</h3>
+        {referrals.length === 0 ? (
+          <p className="text-app-textMuted text-sm">You haven't invited anyone yet.</p>
+        ) : (
+          <div className="space-y-3">
+            {referrals.map(ref => (
+              <div key={ref.id} className="flex justify-between items-center p-3 border border-app-border rounded-xl">
+                <div>
+                  <p className="font-semibold text-sm">{ref.full_name || ref.email}</p>
+                  <p className="text-xs text-app-textMuted">{new Date(ref.created_at).toLocaleDateString()}</p>
+                </div>
+                <span className={`text-xs font-bold px-2 py-1 rounded-md ${
+                  ref.payment_status === 'approved' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
+                }`}>
+                  {ref.payment_status === 'approved' ? 'Approved' : 'Pending'}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

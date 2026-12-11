@@ -10,27 +10,26 @@ export const AdminDashboard = () => {
 
   const fetchPendingUsers = async () => {
     setLoading(true);
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('payment_status', 'pending_approval');
-    
-    if (error) {
-      console.error("Error fetching users:", error);
-    } else {
-      console.log("Fetched pending users:", data);
-      setUsers(data || []);
-    }
+    const { data } = await supabase.from('profiles').select('*').eq('payment_status', 'pending_approval');
+    if (data) setUsers(data);
     setLoading(false);
   };
 
-  useEffect(() => {
-    fetchPendingUsers();
-  }, []);
+  useEffect(() => { fetchPendingUsers(); }, []);
 
   const handleApprove = async (userId: string) => {
-    await supabase.from('profiles').update({ payment_status: 'approved' }).eq('id', userId);
-    fetchPendingUsers();
+    setLoading(true);
+    
+    // CALL THE NEW DATABASE FUNCTION
+    const { error } = await supabase.rpc('approve_user_and_reward_referrer', { target_user_id: userId });
+    
+    if (error) {
+      alert('Failed to approve user: ' + error.message);
+    } else {
+      alert('User approved! Referral bonus paid if applicable.');
+      fetchPendingUsers();
+    }
+    setLoading(false);
   };
 
   const handleReject = async (userId: string) => {
@@ -49,25 +48,22 @@ export const AdminDashboard = () => {
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold text-brand-dark">OAZIS Admin Portal</h1>
-            <p className="text-app-textMuted">Manage user approvals and payments</p>
           </div>
           <div className="flex gap-4">
-            <button onClick={fetchPendingUsers} className="flex items-center gap-2 text-brand-dark font-semibold hover:underline">
+            <button onClick={fetchPendingUsers} className="flex items-center gap-2 text-brand-dark font-semibold">
               <RefreshCw size={18} /> Refresh
             </button>
-            <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 font-semibold hover:underline">
+            <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 font-semibold">
               <LogOut size={18} /> Logout
             </button>
           </div>
         </div>
         
         <div className="bg-app-card rounded-3xl p-6 shadow-card">
-          <h2 className="text-xl font-semibold mb-6">Pending Approvals</h2>
+          <h2 className="text-xl font-semibold text-app-textMain mb-6">Pending Approvals</h2>
           
           {loading ? (
-            <div className="flex justify-center py-8">
-              <Loader2 className="animate-spin text-brand-lime" size={32} />
-            </div>
+            <div className="flex justify-center py-8"><Loader2 className="animate-spin text-brand-lime" size={32} /></div>
           ) : users.length === 0 ? (
             <p className="text-app-textMuted text-center py-8">No pending approvals right now.</p>
           ) : (
@@ -79,15 +75,15 @@ export const AdminDashboard = () => {
                       <User size={20} className="text-brand-dark" />
                     </div>
                     <div>
-                      <p className="font-semibold text-app-textMain">{user.full_name || 'Unknown Name'}</p>
+                      <p className="font-semibold text-app-textMain">{user.full_name || 'Unknown'}</p>
                       <p className="text-sm text-app-textMuted">{user.email}</p>
                     </div>
                   </div>
                   <div className="flex gap-2">
-                    <button onClick={() => handleApprove(user.id)} className="p-2 bg-status-success text-white rounded-lg hover:bg-opacity-80" title="Approve">
+                    <button onClick={() => handleApprove(user.id)} className="p-2 bg-status-success text-white rounded-lg">
                       <Check size={18} />
                     </button>
-                    <button onClick={() => handleReject(user.id)} className="p-2 bg-status-error text-white rounded-lg hover:bg-opacity-80" title="Reject">
+                    <button onClick={() => handleReject(user.id)} className="p-2 bg-status-error text-white rounded-lg">
                       <X size={18} />
                     </button>
                   </div>

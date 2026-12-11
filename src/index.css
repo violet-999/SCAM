@@ -4,3 +4,28 @@ body {
   background-color: #F4F5F3;
   font-family: 'Inter', sans-serif;
 }
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --app-bg: #F4F5F3;
+    --app-card: #FFFFFF;
+    --app-text-main: #151515;
+    --app-text-muted: #858585;
+    --app-border: #EEEEEE;
+  }
+
+  [data-theme="dark"] {
+    --app-bg: #121212;
+    --app-card: #1E1E1E;
+    --app-text-main: #F3F4F6;
+    --app-text-muted: #9CA3AF;
+    --app-border: #333333;
+  }
+
+  body {
+    @apply bg-app-bg text-app-textMain antialiased font-sans transition-colors duration-300;
+  }
+}
