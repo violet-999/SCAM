@@ -63,13 +63,13 @@ export const Payment: React.FC = () => {
   const supportNumber = "+250730099999";
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-app-bg p-4">
-      <div className="max-w-md w-full bg-app-card p-8 rounded-3xl shadow-card relative">
-        <div className="text-center mb-8">
+    <div className="min-h-screen flex items-center justify-center bg-app-bg p-4 sm:p-6">
+      <div className="max-w-md w-full bg-app-card p-5 sm:p-8 rounded-3xl shadow-card relative">
+        <div className="text-center mb-6 sm:mb-8">
           <div className="w-16 h-16 bg-brand-lime rounded-full flex items-center justify-center mx-auto mb-4">
             <ShieldCheck size={32} className="text-brand-dark" />
           </div>
-          <h1 className="text-2xl font-bold text-app-textMain">Activate OAZIS Account</h1>
+          <h1 className="text-xl sm:text-2xl font-bold text-app-textMain">Activate OAZIS Account</h1>
         </div>
 
         {error && (
@@ -78,13 +78,14 @@ export const Payment: React.FC = () => {
           </div>
         )}
 
-        <div className="bg-brand-light/30 border border-brand-lime p-5 rounded-2xl mb-6 text-center">
+        <div className="bg-brand-light/30 border border-brand-lime p-4 sm:p-5 rounded-2xl mb-6 text-center">
           <p className="text-sm font-medium text-brand-dark mb-3">
             To pay 4,700 RWF, dial this USSD code on your MTN phone:
           </p>
           
-          <div className="bg-white/50 p-3 rounded-xl mb-4">
-            <div className="text-lg font-bold font-mono text-brand-dark tracking-wider mb-1">
+          <div className="bg-white/50 p-3 rounded-xl mb-4 border border-brand-lime/30">
+            {/* CRITICAL FIX: Smaller text on mobile, break-all to prevent overflow */}
+            <div className="text-sm sm:text-lg font-bold font-mono text-brand-dark tracking-tight sm:tracking-wider mb-2 break-all leading-tight">
               *182*1*2*0730099999*4700#
             </div>
             <p className="text-xs font-semibold text-brand-dark/80">
@@ -95,12 +96,12 @@ export const Payment: React.FC = () => {
           {/* Dialer Button */}
           <a 
             href={`tel:${ussdCode}`} 
-            className="w-full bg-brand-lime text-brand-dark py-3 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-opacity-80 transition-all"
+            className="w-full bg-brand-lime text-brand-dark py-3 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-opacity-80 transition-all text-sm sm:text-base"
           >
             <Phone size={18} /> Dial USSD Now
           </a>
 
-          <p className="text-xs text-brand-dark/70">
+          <p className="text-[11px] sm:text-xs text-brand-dark/70">
             If it fails, contact <a href={`tel:${supportNumber}`} className="font-bold underline">{supportNumber}</a>
           </p>
         </div>
@@ -108,16 +109,16 @@ export const Payment: React.FC = () => {
         <button 
           onClick={handleFinish} 
           disabled={loading} 
-          className="w-full bg-brand-dark text-white py-4 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all disabled:opacity-50"
+          className="w-full bg-brand-dark text-white py-3.5 sm:py-4 rounded-xl text-sm sm:text-base font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all disabled:opacity-50"
         >
-          {loading ? <Loader2 className="animate-spin" /> : <CheckCircle2 />} 
+          {loading ? <Loader2 className="animate-spin" size={18} /> : <CheckCircle2 size={18} />} 
           I Have Finished Paying
         </button>
 
         <div className="mt-6 text-center border-t border-app-border pt-4">
           <button 
             onClick={handleLogout} 
-            className="text-app-textMuted hover:text-red-500 text-sm font-medium flex items-center justify-center gap-2 w-full transition-colors"
+            className="text-app-textMuted hover:text-red-500 text-xs sm:text-sm font-medium flex items-center justify-center gap-2 w-full transition-colors"
           >
             <LogOut size={16} /> Back to Login
           </button>
