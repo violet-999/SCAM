@@ -13,13 +13,20 @@ import { VerifyEmail } from './pages/VerifyEmail';
 const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { session, profile, loading } = useAuth();
 
-  if (loading) return <div>Loading...</div>;
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-app-bg">
+        <div className="w-12 h-12 border-4 border-brand-lime border-t-brand-dark rounded-full animate-spin"></div>
+      </div>
+    );
+  }
   
   // 1. If no session, redirect to login
   if (!session) return <Navigate to="/login" replace />;
 
-  // 2. If session exists but user hasn't paid the investment, redirect to payment
-  if (profile && !profile.has_paid_investment) {
+  // 2. If session exists but user hasn't paid the mandatory investment, redirect to payment
+  // (We check !profile.investment_paid based on the Supabase database schema we set up)
+  if (profile && !profile.investment_paid) {
     return <Navigate to="/payment" replace />;
   }
 
@@ -27,7 +34,7 @@ const ProtectedRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   return <>{children}</>;
 };
 
-// --- Main App Component ---
+// --- Main App Routes ---
 const AppContent: React.FC = () => {
   return (
     <Routes>
@@ -51,12 +58,16 @@ const AppContent: React.FC = () => {
         }
       />
 
-      {/* Redirect root to dashboard or login */}
+      {/* Redirect root to dashboard (ProtectedRoute will bounce to login if not authed) */}
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      
+      {/* Catch-all for 404 */}
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
     </Routes>
   );
 };
 
+// --- Root App Component ---
 const App: React.FC = () => {
   return (
     <ThemeProvider>
