@@ -13,6 +13,7 @@ export const Dashboard = () => {
   const [showBalance, setShowBalance] = useState(true);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   
+  // Timer State
   const [timeLeft, setTimeLeft] = useState<string>('Calculating...');
   const [isClaiming, setIsClaiming] = useState(false);
   const hasAutoClaimed = useRef(false);
@@ -21,34 +22,49 @@ export const Dashboard = () => {
 
   const balance = Number(profile?.balance) || 4700;
   
+  // Calculate Total Earnings (Referrals + Daily Yields)
   const referralEarnings = transactions.filter(t => t.type === 'referral').reduce((a, b) => a + b.amount, 0);
   const dailyEarnings = transactions.filter(t => t.type === 'earning').reduce((a, b) => a + b.amount, 0);
   const totalEarnings = referralEarnings + dailyEarnings;
 
+  // --- 24 HOUR TIMER LOGIC ---
   useEffect(() => {
+    // If they have never claimed, default to 0 (ready to claim)
     const lastClaimTime = profile?.last_earning_claimed_at 
       ? new Date(profile.last_earning_claimed_at).getTime() 
       : 0;
 
-    const interval = setInterval(() => {
-      const nextClaim = lastClaimTime + (24 * 60 * 60 * 1000);
+    const checkTimer = () => {
+      const nextClaim = lastClaimTime + (24 * 60 * 60 * 1000); // 24 hours in ms
       const now = new Date().getTime();
       const distance = nextClaim - now;
 
       if (distance <= 0) {
         setTimeLeft('Ready to claim!');
-        clearInterval(interval);
         
+        // Trigger the claim automatically
         if (!hasAutoClaimed.current) {
           hasAutoClaimed.current = true;
           claimDailyEarning(); 
         }
+        return true; // Timer is done
       } else {
         const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((distance % (1000 * 60)) / 1000);
         setTimeLeft(`${hours}h ${minutes}m ${seconds}s`);
+        return false;
       }
+    };
+
+    // Check immediately on load (in case they closed the app for 2 days)
+    const isDone = checkTimer();
+    if (isDone) return;
+
+    // Otherwise, tick every second
+    const interval = setInterval(() => {
+      const done = checkTimer();
+      if (done) clearInterval(interval);
     }, 1000);
 
     return () => clearInterval(interval);
@@ -59,10 +75,13 @@ export const Dashboard = () => {
     setIsClaiming(true);
     
     try {
+      // 1. Tell Supabase to add the 300 RWF securely
       const { data, error } = await supabase.rpc('claim_daily_earning');
+      
       if (error) throw error;
       
       if (data === true) {
+        // 2. Force React to refresh the balance and transactions
         await refreshProfile();
         await refreshData();
       }
@@ -71,6 +90,11 @@ export const Dashboard = () => {
     } finally {
       setIsClaiming(false);
     }
+  };
+
+  const handleManualRefresh = async () => {
+    await refreshProfile();
+    await refreshData();
   };
 
   if (loading) {
@@ -83,10 +107,11 @@ export const Dashboard = () => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-4 sm:space-y-8">
+      {/* HEADER & REFRESH */}
       <div className="flex justify-between items-center mb-2">
         <h1 className="text-xl sm:text-2xl font-bold text-app-textMain">Overview</h1>
         <button 
-          onClick={refreshData} 
+          onClick={handleManualRefresh} 
           className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-app-textMuted hover:text-brand-dark transition-colors"
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
@@ -96,6 +121,8 @@ export const Dashboard = () => {
       <WithdrawModal isOpen={isWithdrawOpen} onClose={() => setIsWithdrawOpen(false)} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
+        
+        {/* LEFT: Active Balance Card */}
         <div className="bg-app-card rounded-3xl p-5 sm:p-6 shadow-card border border-app-border flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center mb-4">
@@ -117,6 +144,7 @@ export const Dashboard = () => {
           </div>
         </div>
 
+        {/* RIGHT: Rewards & Timer Card */}
         <div className="bg-brand-lime rounded-3xl p-5 sm:p-6 shadow-card flex flex-col justify-between relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-32 h-32 bg-white opacity-20 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -130,18 +158,22 @@ export const Dashboard = () => {
               {totalEarnings.toLocaleString()} RWF
             </h2>
             
+            {/* 24-Hour Live Timer */}
             <div className="mt-4 flex flex-col gap-2 text-brand-dark/90 text-xs sm:text-sm bg-white/30 p-2.5 sm:p-3 rounded-xl backdrop-blur-sm">
               <div className="flex items-center gap-2 font-semibold">
                 <Clock size={16} className={timeLeft === 'Ready to claim!' ? 'animate-pulse text-brand-dark' : ''} /> 
                 <span>
-                  {timeLeft === 'Ready to claim!' 
-                    ? 'Claiming your 300 RWF...' 
-                    : `Next 300 RWF yield in: ${timeLeft}`}
+                  {isClaiming 
+                    ? 'Adding 300 RWF to your balance...' 
+                    : timeLeft === 'Ready to claim!' 
+                      ? 'Claiming your 300 RWF...' 
+                      : `Next 300 RWF yield in: ${timeLeft}`}
                 </span>
               </div>
             </div>
           </div>
           
+          {/* Card Footer Breakdown */}
           <div className="mt-5 sm:mt-6 pt-4 border-t border-brand-dark/10 flex justify-between">
             <div>
               <p className="text-[10px] sm:text-xs text-brand-dark/60 font-medium mb-1">Referral</p>
@@ -159,6 +191,7 @@ export const Dashboard = () => {
         </div>
       </div>
 
+      {/* Recent Activity Section */}
       <div className="bg-app-card rounded-3xl p-5 sm:p-6 shadow-card border border-app-border">
         <div className="flex justify-between items-center mb-4 sm:mb-6">
           <h3 className="font-bold text-base sm:text-lg text-app-textMain">Recent Activity</h3>

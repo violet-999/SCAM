@@ -18,6 +18,7 @@ import { ResetPassword } from './pages/ResetPassword';
 import { Referrals } from './pages/Referrals';
 import { Transactions } from './pages/Transactions';
 import { Earn } from './pages/Earn';
+import { Settings } from './pages/Settings'; // <-- NEW IMPORT
 
 const ADMIN_EMAIL = 'imheritier9@gmail.com';
 
@@ -40,7 +41,6 @@ const RootRedirect = () => {
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
   
-  // CRITICAL FIX: If session exists but profile is still loading, wait.
   if (!profile) return <LoadingScreen />;
 
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
@@ -57,7 +57,6 @@ const PublicRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   if (loading) return <LoadingScreen />;
   
   if (session) {
-    // CRITICAL FIX: Wait for profile before redirecting logged-in users away
     if (!profile) return <LoadingScreen />;
     
     if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
@@ -73,8 +72,6 @@ const PaymentRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
-  
-  // CRITICAL FIX: Wait for profile before checking payment status
   if (!profile) return <LoadingScreen />;
 
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
@@ -88,8 +85,6 @@ const DashboardRoute: React.FC<{ children: React.ReactNode }> = ({ children }) =
   
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
-  
-  // CRITICAL FIX: Wait for profile before validating approval status
   if (!profile) return <LoadingScreen />;
 
   if (checkIsAdmin(user?.email, profile?.is_admin)) return <Navigate to="/admin" replace />;
@@ -103,8 +98,6 @@ const AdminRoute: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   
   if (loading) return <LoadingScreen />;
   if (!session) return <Navigate to="/login" replace />;
-  
-  // CRITICAL FIX: Wait for profile
   if (!profile) return <LoadingScreen />;
 
   if (!checkIsAdmin(user?.email, profile?.is_admin)) {
@@ -120,14 +113,20 @@ const AppContent: React.FC = () => {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
 
+      {/* Public Routes */}
       <Route path="/login" element={<PublicRoute><Login /></PublicRoute>} />
       <Route path="/register" element={<PublicRoute><Register /></PublicRoute>} />
       <Route path="/forgot-password" element={<PublicRoute><ForgotPassword /></PublicRoute>} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/verify-email" element={<VerifyEmail />} />
+      
+      {/* Payment Route */}
       <Route path="/payment" element={<PaymentRoute><Payment /></PaymentRoute>} />
+      
+      {/* Admin Route */}
       <Route path="/admin" element={<AdminRoute><AdminDashboard /></AdminRoute>} />
 
+      {/* Fully Protected Dashboard Routes */}
       <Route
         path="/dashboard"
         element={
@@ -168,12 +167,26 @@ const AppContent: React.FC = () => {
           </DashboardRoute>
         }
       />
+      
+      {/* NEW SETTINGS ROUTE */}
+      <Route
+        path="/settings"
+        element={
+          <DashboardRoute>
+            <DashboardLayout>
+              <Settings />
+            </DashboardLayout>
+          </DashboardRoute>
+        }
+      />
 
+      {/* Catch-all redirects to root */}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 };
 
+// --- Root Component with Providers ---
 const App: React.FC = () => {
   return (
     <ThemeProvider>
