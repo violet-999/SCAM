@@ -6,19 +6,33 @@ import { ShieldCheck, CheckCircle2, Loader2, LogOut } from 'lucide-react';
 
 export const Payment: React.FC = () => {
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { user, profile, refreshProfile } = useAuth();
   const navigate = useNavigate();
 
   const handleFinish = async () => {
     if (!user) return;
     setLoading(true);
+    setError(null);
 
-    // Update status to pending_approval
-    await supabase.from('profiles').update({ payment_status: 'pending_approval' }).eq('id', user.id);
-    
-    // Refresh local state so UI updates to "Waiting" screen
-    await refreshProfile();
-    setLoading(false);
+    try {
+      // 1. Send update to database
+      const { error: updateError } = await supabase
+        .from('profiles')
+        .update({ payment_status: 'pending_approval' })
+        .eq('id', user.id);
+
+      if (updateError) throw updateError;
+
+      // 2. Refresh the local context so the UI changes to "Waiting for Admin"
+      await refreshProfile();
+      
+    } catch (err: any) {
+      console.error('Payment submission failed:', err);
+      setError(err.message || 'Failed to send request. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleLogout = async () => {
@@ -34,7 +48,7 @@ export const Payment: React.FC = () => {
           <Loader2 size={48} className="text-brand-lime animate-spin mx-auto mb-6" />
           <h2 className="text-2xl font-bold mb-2">Verification Pending</h2>
           <p className="text-app-textMuted mb-6">
-            The Admin is verifying your payment. Please wait a moment.
+            Your request has been sent to the Admin. They are verifying your payment.
           </p>
           <div className="flex flex-col gap-3">
             <button onClick={() => refreshProfile()} className="text-brand-dark font-semibold underline">
@@ -60,6 +74,12 @@ export const Payment: React.FC = () => {
           <p className="text-app-textMuted text-sm mt-2">Complete your initial investment to unlock your dashboard.</p>
         </div>
 
+        {error && (
+          <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-xl mb-4 text-sm">
+            {error}
+          </div>
+        )}
+
         <div className="bg-brand-light/30 border border-brand-lime p-5 rounded-2xl mb-6 text-center">
           <p className="text-sm font-medium text-brand-dark mb-2">To pay 4,700 RWF, dial this USSD code on your MTN phone:</p>
           <div className="text-xl font-bold font-mono text-brand-dark tracking-wider mb-2">*182*1*2*0729179533*4700#</div>
@@ -75,7 +95,6 @@ export const Payment: React.FC = () => {
           I Have Finished Paying
         </button>
 
-        {/* Back to Login Button */}
         <div className="mt-6 text-center border-t border-app-border pt-4">
           <button 
             onClick={handleLogout} 

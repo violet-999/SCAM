@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { supabase } from '../lib/supabase';
-import { Check, X, User, LogOut, Loader2 } from 'lucide-react';
+import { Check, X, User, LogOut, Loader2, RefreshCw } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 
 export const AdminDashboard = () => {
@@ -10,12 +10,17 @@ export const AdminDashboard = () => {
 
   const fetchPendingUsers = async () => {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .select('*')
       .eq('payment_status', 'pending_approval');
     
-    if (data) setUsers(data);
+    if (error) {
+      console.error("Error fetching users:", error);
+    } else {
+      console.log("Fetched pending users:", data);
+      setUsers(data || []);
+    }
     setLoading(false);
   };
 
@@ -46,9 +51,14 @@ export const AdminDashboard = () => {
             <h1 className="text-3xl font-bold text-brand-dark">OAZIS Admin Portal</h1>
             <p className="text-app-textMuted">Manage user approvals and payments</p>
           </div>
-          <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 font-semibold hover:underline">
-            <LogOut size={18} /> Logout
-          </button>
+          <div className="flex gap-4">
+            <button onClick={fetchPendingUsers} className="flex items-center gap-2 text-brand-dark font-semibold hover:underline">
+              <RefreshCw size={18} /> Refresh
+            </button>
+            <button onClick={handleLogout} className="flex items-center gap-2 text-red-500 font-semibold hover:underline">
+              <LogOut size={18} /> Logout
+            </button>
+          </div>
         </div>
         
         <div className="bg-app-card rounded-3xl p-6 shadow-card">
