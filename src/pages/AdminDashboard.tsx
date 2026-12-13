@@ -23,16 +23,35 @@ export const AdminDashboard = () => {
   const fetchData = async () => {
     setLoading(true);
     
-    const { data: pending } = await supabase.from('profiles').select('*').eq('payment_status', 'pending_approval');
+    // 1. Fetch Pending Approvals
+    const { data: pending } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('payment_status', 'pending_approval');
     if (pending) setPendingUsers(pending);
 
-    const { data: users } = await supabase.from('profiles').select('*').order('created_at', { ascending: false });
+    // 2. Fetch ONLY Active/Approved Users
+    const { data: users } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('payment_status', 'approved') // <--- FILTER ADDED HERE
+      .order('created_at', { ascending: false });
     if (users) setAllUsers(users);
 
-    const { data: wds } = await supabase.from('transactions').select('*, profiles(email, full_name)').eq('type', 'withdrawal').eq('status', 'pending');
+    // 3. Fetch Pending Withdrawals
+    const { data: wds } = await supabase
+      .from('transactions')
+      .select('*, profiles(email, full_name)')
+      .eq('type', 'withdrawal')
+      .eq('status', 'pending');
     if (wds) setWithdrawals(wds);
 
-    const { data: txs } = await supabase.from('transactions').select('*, profiles(email)').order('created_at', { ascending: false }).limit(50);
+    // 4. Fetch Recent Transactions
+    const { data: txs } = await supabase
+      .from('transactions')
+      .select('*, profiles(email)')
+      .order('created_at', { ascending: false })
+      .limit(50);
     if (txs) setTransactions(txs);
 
     setLoading(false);
@@ -45,12 +64,12 @@ export const AdminDashboard = () => {
     const { error } = await supabase.rpc('approve_user_and_reward_referrer', { target_user_id: userId });
     
     if (error) {
-      alert('Error: ' + error.message);
+      console.error('Error: ' + error.message);
     } else {
       if (referredBy) {
-        alert('✅ User approved! 850 RWF has been added to the referrer\'s balance.');
+        console.log('✅ User approved! 850 RWF has been added to the referrer\'s balance.');
       } else {
-        alert('✅ User approved! (No referrer found, so no bonus was paid).');
+        console.log('✅ User approved! (No referrer found, so no bonus was paid).');
       }
       fetchData();
     }
@@ -69,9 +88,9 @@ export const AdminDashboard = () => {
       new_balance: Number(newBalance),
       reason: editReason || 'Manual Admin Adjustment'
     });
-    if (error) alert(error.message);
+    if (error) console.error(error.message);
     else {
-      alert('Balance updated successfully!');
+      console.log('Balance updated successfully!');
       setEditingUser(null);
       fetchData();
     }
@@ -79,7 +98,7 @@ export const AdminDashboard = () => {
 
   const handleProcessWithdrawal = async (txId: string, action: 'approve' | 'reject') => {
     const { error } = await supabase.rpc('admin_process_withdrawal', { target_tx_id: txId, action });
-    if (error) alert(error.message);
+    if (error) console.error(error.message);
     else fetchData();
   };
 
@@ -88,7 +107,7 @@ export const AdminDashboard = () => {
     navigate('/login');
   };
 
-  // Search Filter Logic
+  // Search Filter Logic (Now only searches approved users)
   const filteredUsers = allUsers.filter(u => {
     const query = searchQuery.toLowerCase();
     return (
@@ -123,7 +142,7 @@ export const AdminDashboard = () => {
         <div className="flex overflow-x-auto bg-app-card p-1.5 rounded-full mb-6 shadow-sm border border-app-border">
           {[
             { id: 'pending', label: 'Pending Approvals', icon: User },
-            { id: 'users', label: 'All Users', icon: List },
+            { id: 'users', label: 'Active Users', icon: List },
             { id: 'withdrawals', label: 'Withdrawals', icon: DollarSign },
             { id: 'transactions', label: 'Transactions', icon: List }
           ].map(tab => (
@@ -174,11 +193,11 @@ export const AdminDashboard = () => {
           </div>
         )}
 
-        {/* TAB 2: ALL USERS & BALANCES (WITH SEARCH) */}
+        {/* TAB 2: ACTIVE USERS & BALANCES (WITH SEARCH) */}
         {activeTab === 'users' && (
           <div className="bg-app-card rounded-3xl p-6 shadow-card border border-app-border">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
-              <h2 className="text-lg font-bold text-app-textMain">Registered Users</h2>
+              <h2 className="text-lg font-bold text-app-textMain">Confirmed Active Users</h2>
               
               {/* SEARCH BAR */}
               <div className="relative w-full md:w-72">
@@ -221,7 +240,7 @@ export const AdminDashboard = () => {
                     </tr>
                   ))}
                   {filteredUsers.length === 0 && (
-                    <tr><td colSpan={5} className="text-center py-6 text-app-textMuted">No users found matching "{searchQuery}"</td></tr>
+                    <tr><td colSpan={5} className="text-center py-6 text-app-textMuted">No active users found matching "{searchQuery}"</td></tr>
                   )}
                 </tbody>
               </table>
