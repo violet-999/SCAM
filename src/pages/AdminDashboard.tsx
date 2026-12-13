@@ -34,7 +34,7 @@ export const AdminDashboard = () => {
     const { data: users } = await supabase
       .from('profiles')
       .select('*')
-      .eq('payment_status', 'approved') // <--- FILTER ADDED HERE
+      .eq('payment_status', 'approved')
       .order('created_at', { ascending: false });
     if (users) setAllUsers(users);
 
@@ -107,7 +107,7 @@ export const AdminDashboard = () => {
     navigate('/login');
   };
 
-  // Search Filter Logic (Now only searches approved users)
+  // Search Filter Logic
   const filteredUsers = allUsers.filter(u => {
     const query = searchQuery.toLowerCase();
     return (
@@ -138,13 +138,13 @@ export const AdminDashboard = () => {
           </div>
         </div>
 
-        {/* Tab Navigation */}
+        {/* Tab Navigation with Dynamic Count Bubbles */}
         <div className="flex overflow-x-auto bg-app-card p-1.5 rounded-full mb-6 shadow-sm border border-app-border">
           {[
-            { id: 'pending', label: 'Pending Approvals', icon: User },
-            { id: 'users', label: 'Active Users', icon: List },
-            { id: 'withdrawals', label: 'Withdrawals', icon: DollarSign },
-            { id: 'transactions', label: 'Transactions', icon: List }
+            { id: 'pending', label: 'Pending Approvals', icon: User, count: pendingUsers.length },
+            { id: 'users', label: 'Active Users', icon: List, count: allUsers.length },
+            { id: 'withdrawals', label: 'Withdrawals', icon: DollarSign, count: withdrawals.length },
+            { id: 'transactions', label: 'Transactions', icon: List, count: transactions.length }
           ].map(tab => (
             <button
               key={tab.id}
@@ -154,6 +154,17 @@ export const AdminDashboard = () => {
               }`}
             >
               <tab.icon size={16} /> {tab.label}
+              
+              {/* THE DYNAMIC BUBBLE */}
+              {tab.count > 0 && (
+                <span className={`ml-1 text-[10px] px-2 py-0.5 rounded-full font-bold flex items-center justify-center ${
+                  activeTab === tab.id 
+                    ? 'bg-brand-dark text-brand-lime' 
+                    : 'bg-brand-lime text-brand-dark'
+                }`}>
+                  {loading ? '...' : tab.count}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -171,7 +182,6 @@ export const AdminDashboard = () => {
                       <p className="text-sm text-app-textMuted">{user.email}</p>
                       <p className="text-xs text-app-textMuted mt-1"><strong>Phone:</strong> {user.phone || 'N/A'}</p>
                       
-                      {/* VISUAL REFERRAL CHECK */}
                       <p className={`text-[11px] font-bold mt-2 px-2 py-1 rounded-md inline-block ${
                         user.referred_by ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-500'
                       }`}>
@@ -193,13 +203,12 @@ export const AdminDashboard = () => {
           </div>
         )}
 
-        {/* TAB 2: ACTIVE USERS & BALANCES (WITH SEARCH) */}
+        {/* TAB 2: ACTIVE USERS */}
         {activeTab === 'users' && (
           <div className="bg-app-card rounded-3xl p-6 shadow-card border border-app-border">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
               <h2 className="text-lg font-bold text-app-textMain">Confirmed Active Users</h2>
               
-              {/* SEARCH BAR */}
               <div className="relative w-full md:w-72">
                 <Search className="absolute left-3 top-2.5 text-app-textMuted" size={18} />
                 <input 
