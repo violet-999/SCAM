@@ -1,18 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, ArrowDownLeft, Gift, Clock, Loader2, RefreshCw } from 'lucide-react';
+import { Eye, EyeOff, ArrowDownLeft, Gift, Clock, Loader2, RefreshCw, Users, X, ArrowRight } from 'lucide-react';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { WithdrawModal } from '../components/dashboard/WithdrawModal';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
 
 export const Dashboard = () => {
-  const { transactions, loading, refreshData } = useDashboardData();
+  const { transactions = [], loading, refreshData } = useDashboardData();
   const { profile, refreshProfile } = useAuth();
   
   const [showBalance, setShowBalance] = useState(true);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
   
+  // Popup state
+  const [showReferralPopup, setShowReferralPopup] = useState(false);
+
   // Timer State
   const [timeLeft, setTimeLeft] = useState<string>('Calculating...');
   const [isClaiming, setIsClaiming] = useState(false);
@@ -22,49 +25,46 @@ export const Dashboard = () => {
 
   const balance = Number(profile?.balance) || 4700;
   
-  // Calculate Total Earnings (Referrals + Daily Yields)
-  const referralEarnings = transactions.filter(t => t.type === 'referral').reduce((a, b) => a + b.amount, 0);
-  const dailyEarnings = transactions.filter(t => t.type === 'earning').reduce((a, b) => a + b.amount, 0);
+  // Safe calculation with fallback array
+  const safeTransactions = Array.isArray(transactions) ? transactions : [];
+  const referralEarnings = safeTransactions.filter(t => t.type === 'referral').reduce((a, b) => a + b.amount, 0);
+  const dailyEarnings = safeTransactions.filter(t => t.type === 'earning').reduce((a, b) => a + b.amount, 0);
   const totalEarnings = referralEarnings + dailyEarnings;
+
+  // --- POPUP LOGIC ---
+  useEffect(() => {
+    // Show popup 1 second after load
+    const timer = setTimeout(() => {
+      setShowReferralPopup(true);
+    }, 1000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // --- 24 HOUR TIMER LOGIC ---
   useEffect(() => {
-    // If they have never claimed, default to 0 (ready to claim)
     const lastClaimTime = profile?.last_earning_claimed_at 
       ? new Date(profile.last_earning_claimed_at).getTime() 
       : 0;
 
-    const checkTimer = () => {
-      const nextClaim = lastClaimTime + (24 * 60 * 60 * 1000); // 24 hours in ms
+    const interval = setInterval(() => {
+      const nextClaim = lastClaimTime + (24 * 60 * 60 * 1000);
       const now = new Date().getTime();
       const distance = nextClaim - now;
 
       if (distance <= 0) {
         setTimeLeft('Ready to claim!');
+        clearInterval(interval);
         
-        // Trigger the claim automatically
         if (!hasAutoClaimed.current) {
           hasAutoClaimed.current = true;
           claimDailyEarning(); 
         }
-        return true; // Timer is done
       } else {
         const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
         const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((distance % (1000 * 60)) / 1000);
         setTimeLeft(`${hours}h ${minutes}m ${seconds}s`);
-        return false;
       }
-    };
-
-    // Check immediately on load (in case they closed the app for 2 days)
-    const isDone = checkTimer();
-    if (isDone) return;
-
-    // Otherwise, tick every second
-    const interval = setInterval(() => {
-      const done = checkTimer();
-      if (done) clearInterval(interval);
     }, 1000);
 
     return () => clearInterval(interval);
@@ -75,13 +75,10 @@ export const Dashboard = () => {
     setIsClaiming(true);
     
     try {
-      // 1. Tell Supabase to add the 300 RWF securely
       const { data, error } = await supabase.rpc('claim_daily_earning');
-      
       if (error) throw error;
       
       if (data === true) {
-        // 2. Force React to refresh the balance and transactions
         await refreshProfile();
         await refreshData();
       }
@@ -97,6 +94,11 @@ export const Dashboard = () => {
     await refreshData();
   };
 
+  const handleGoToReferrals = () => {
+    setShowReferralPopup(false);
+    navigate('/referrals');
+  };
+
   if (loading) {
     return (
       <div className="flex justify-center items-center h-64">
@@ -107,6 +109,47 @@ export const Dashboard = () => {
 
   return (
     <div className="max-w-6xl mx-auto space-y-4 sm:space-y-8">
+      
+      {/* REFERRAL POPUP */}
+      {showReferralPopup && (
+        <div 
+          className="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
+          style={{ zIndex: 9999 }} 
+        >
+          <div className="bg-app-card w-full max-w-sm rounded-3xl p-6 sm:p-8 shadow-2xl relative text-center">
+            <button 
+              onClick={() => setShowReferralPopup(false)}
+              className="absolute top-4 right-4 text-app-textMuted hover:text-app-textMain transition-colors bg-app-bg p-2 rounded-full"
+            >
+              <X size={20} />
+            </button>
+            
+            <div className="w-20 h-20 bg-brand-lime rounded-full flex items-center justify-center mx-auto mb-6">
+              <Users size={40} className="text-brand-dark" />
+            </div>
+            
+            <h2 className="text-2xl font-bold text-app-textMain mb-2">Earn 850 RWF!</h2>
+            <p className="text-app-textMuted text-sm mb-6">
+              Invite your friends to join OAZIS. When they sign up and get approved by the Admin, you instantly earn 850 RWF added directly to your balance.
+            </p>
+            
+            <button 
+              onClick={handleGoToReferrals}
+              className="w-full bg-brand-dark text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all mb-3"
+            >
+              Start Referring <ArrowRight size={18} />
+            </button>
+            
+            <button 
+              onClick={() => setShowReferralPopup(false)}
+              className="w-full bg-app-bg text-app-textMuted py-3 rounded-xl font-semibold text-sm hover:text-app-textMain transition-all"
+            >
+              Maybe Later
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* HEADER & REFRESH */}
       <div className="flex justify-between items-center mb-2">
         <h1 className="text-xl sm:text-2xl font-bold text-app-textMain">Overview</h1>
@@ -204,10 +247,10 @@ export const Dashboard = () => {
         </div>
         
         <div className="space-y-3 sm:space-y-4">
-          {transactions.length === 0 ? (
+          {safeTransactions.length === 0 ? (
             <p className="text-center text-app-textMuted text-sm py-6">No recent activity.</p>
           ) : (
-            transactions.slice(0, 5).map(tx => (
+            safeTransactions.slice(0, 5).map(tx => (
               <div key={tx.id} className="flex items-center justify-between p-2 hover:bg-app-bg rounded-xl transition-colors">
                 <div className="flex items-center gap-3 sm:gap-4">
                   <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center ${
