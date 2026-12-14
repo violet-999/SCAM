@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
-import { ShieldCheck, CheckCircle2, Loader2, LogOut, Phone } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Loader2, LogOut, Phone, MessageCircle } from 'lucide-react';
 
 export const Payment: React.FC = () => {
   const [loading, setLoading] = useState(false);
@@ -49,6 +49,17 @@ export const Payment: React.FC = () => {
             <button onClick={() => refreshProfile()} className="text-brand-dark font-semibold underline">
               Check Status Again
             </button>
+
+            {/* WHATSAPP HELP LINE BUTTON */}
+            <a 
+              href="https://wa.me/250730099999?s=p" 
+              target="_blank" 
+              rel="noreferrer"
+              className="w-full bg-[#25D366] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all text-sm"
+            >
+              <MessageCircle size={18} /> WhatsApp Help Line
+            </a>
+
             <button onClick={handleLogout} className="text-red-500 font-medium text-sm flex items-center justify-center gap-2 mt-4 hover:underline">
               <LogOut size={16} /> Back to Login
             </button>
@@ -58,9 +69,7 @@ export const Payment: React.FC = () => {
     );
   }
 
-  // The USSD code encoded for phone dialers (# becomes %23)
   const ussdCode = "*182*1*2*0730099999*4700%23";
-  const supportNumber = "+250730099999";
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-app-bg p-4 sm:p-6">
@@ -84,7 +93,6 @@ export const Payment: React.FC = () => {
           </p>
           
           <div className="bg-white/50 p-3 rounded-xl mb-4 border border-brand-lime/30">
-            {/* CRITICAL FIX: Smaller text on mobile, break-all to prevent overflow */}
             <div className="text-sm sm:text-lg font-bold font-mono text-brand-dark tracking-tight sm:tracking-wider mb-2 break-all leading-tight">
               *182*1*2*0730099999*4700#
             </div>
@@ -93,7 +101,6 @@ export const Payment: React.FC = () => {
             </p>
           </div>
 
-          {/* Dialer Button */}
           <a 
             href={`tel:${ussdCode}`} 
             className="w-full bg-brand-lime text-brand-dark py-3 rounded-xl font-bold flex items-center justify-center gap-2 mb-4 hover:bg-opacity-80 transition-all text-sm sm:text-base"
@@ -101,9 +108,15 @@ export const Payment: React.FC = () => {
             <Phone size={18} /> Dial USSD Now
           </a>
 
-          <p className="text-[11px] sm:text-xs text-brand-dark/70">
-            If it fails, contact <a href={`tel:${supportNumber}`} className="font-bold underline">{supportNumber}</a>
-          </p>
+          {/* WHATSAPP HELP LINE BUTTON */}
+          <a 
+            href="https://wa.me/250730099999?s=p" 
+            target="_blank" 
+            rel="noreferrer"
+            className="w-full bg-[#25D366] text-white py-3 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all text-sm"
+          >
+            <MessageCircle size={18} /> WhatsApp Help Line
+          </a>
         </div>
 
         <button 
