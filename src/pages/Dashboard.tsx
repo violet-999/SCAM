@@ -12,35 +12,28 @@ export const Dashboard = () => {
   
   const [showBalance, setShowBalance] = useState(true);
   const [isWithdrawOpen, setIsWithdrawOpen] = useState(false);
-  
-  // Popup state
   const [showReferralPopup, setShowReferralPopup] = useState(false);
 
-  // Timer State
   const [timeLeft, setTimeLeft] = useState<string>('Calculating...');
   const [isClaiming, setIsClaiming] = useState(false);
   const hasAutoClaimed = useRef(false);
   
   const navigate = useNavigate();
 
-  const balance = Number(profile?.balance) || 4700;
+  // FIX: Balance defaults to 0 (no phantom 4,700)
+  const balance = Number(profile?.balance ?? 0);
   
-  // Safe calculation with fallback array
   const safeTransactions = Array.isArray(transactions) ? transactions : [];
   const referralEarnings = safeTransactions.filter(t => t.type === 'referral').reduce((a, b) => a + b.amount, 0);
   const dailyEarnings = safeTransactions.filter(t => t.type === 'earning').reduce((a, b) => a + b.amount, 0);
-  const totalEarnings = referralEarnings + dailyEarnings;
+  const surveyEarnings = safeTransactions.filter(t => t.type === 'survey').reduce((a, b) => a + b.amount, 0);
+  const totalEarnings = referralEarnings + dailyEarnings + surveyEarnings;
 
-  // --- POPUP LOGIC ---
   useEffect(() => {
-    // Show popup 1 second after load
-    const timer = setTimeout(() => {
-      setShowReferralPopup(true);
-    }, 1000);
+    const timer = setTimeout(() => setShowReferralPopup(true), 1000);
     return () => clearTimeout(timer);
   }, []);
 
-  // --- 24 HOUR TIMER LOGIC ---
   useEffect(() => {
     const lastClaimTime = profile?.last_earning_claimed_at 
       ? new Date(profile.last_earning_claimed_at).getTime() 
@@ -54,10 +47,9 @@ export const Dashboard = () => {
       if (distance <= 0) {
         setTimeLeft('Ready to claim!');
         clearInterval(interval);
-        
         if (!hasAutoClaimed.current) {
           hasAutoClaimed.current = true;
-          claimDailyEarning(); 
+          claimDailyEarning();
         }
       } else {
         const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
@@ -73,11 +65,9 @@ export const Dashboard = () => {
   const claimDailyEarning = async () => {
     if (isClaiming) return;
     setIsClaiming(true);
-    
     try {
       const { data, error } = await supabase.rpc('claim_daily_earning');
       if (error) throw error;
-      
       if (data === true) {
         await refreshProfile();
         await refreshData();
@@ -110,53 +100,32 @@ export const Dashboard = () => {
   return (
     <div className="max-w-6xl mx-auto space-y-4 sm:space-y-8">
       
-      {/* REFERRAL POPUP */}
       {showReferralPopup && (
-        <div 
-          className="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
-          style={{ zIndex: 9999 }} 
-        >
+        <div className="fixed inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4" style={{ zIndex: 9999 }}>
           <div className="bg-app-card w-full max-w-sm rounded-3xl p-6 sm:p-8 shadow-2xl relative text-center">
-            <button 
-              onClick={() => setShowReferralPopup(false)}
-              className="absolute top-4 right-4 text-app-textMuted hover:text-app-textMain transition-colors bg-app-bg p-2 rounded-full"
-            >
+            <button onClick={() => setShowReferralPopup(false)} className="absolute top-4 right-4 text-app-textMuted hover:text-app-textMain transition-colors bg-app-bg p-2 rounded-full">
               <X size={20} />
             </button>
-            
             <div className="w-20 h-20 bg-brand-lime rounded-full flex items-center justify-center mx-auto mb-6">
               <Users size={40} className="text-brand-dark" />
             </div>
-            
             <h2 className="text-2xl font-bold text-app-textMain mb-2">Earn 850 RWF!</h2>
             <p className="text-app-textMuted text-sm mb-6">
               Invite your friends to join OAZIS. When they sign up and get approved by the Admin, you instantly earn 850 RWF added directly to your balance.
             </p>
-            
-            <button 
-              onClick={handleGoToReferrals}
-              className="w-full bg-brand-dark text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all mb-3"
-            >
+            <button onClick={handleGoToReferrals} className="w-full bg-brand-dark text-white py-3.5 rounded-xl font-bold flex items-center justify-center gap-2 hover:bg-opacity-90 transition-all mb-3">
               Start Referring <ArrowRight size={18} />
             </button>
-            
-            <button 
-              onClick={() => setShowReferralPopup(false)}
-              className="w-full bg-app-bg text-app-textMuted py-3 rounded-xl font-semibold text-sm hover:text-app-textMain transition-all"
-            >
+            <button onClick={() => setShowReferralPopup(false)} className="w-full bg-app-bg text-app-textMuted py-3 rounded-xl font-semibold text-sm hover:text-app-textMain transition-all">
               Maybe Later
             </button>
           </div>
         </div>
       )}
 
-      {/* HEADER & REFRESH */}
       <div className="flex justify-between items-center mb-2">
         <h1 className="text-xl sm:text-2xl font-bold text-app-textMain">Overview</h1>
-        <button 
-          onClick={handleManualRefresh} 
-          className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-app-textMuted hover:text-brand-dark transition-colors"
-        >
+        <button onClick={handleManualRefresh} className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-app-textMuted hover:text-brand-dark transition-colors">
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} /> Refresh
         </button>
       </div>
@@ -165,7 +134,7 @@ export const Dashboard = () => {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         
-        {/* LEFT: Active Balance Card */}
+        {/* ACTIVE BALANCE */}
         <div className="bg-app-card rounded-3xl p-5 sm:p-6 shadow-card border border-app-border flex flex-col justify-between">
           <div>
             <div className="flex justify-between items-center mb-4">
@@ -187,7 +156,7 @@ export const Dashboard = () => {
           </div>
         </div>
 
-        {/* RIGHT: Rewards & Timer Card */}
+        {/* REWARDS & TIMER */}
         <div className="bg-brand-lime rounded-3xl p-5 sm:p-6 shadow-card flex flex-col justify-between relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-32 h-32 bg-white opacity-20 rounded-full blur-2xl pointer-events-none"></div>
 
@@ -196,12 +165,11 @@ export const Dashboard = () => {
               <Gift size={16} /> OAZIS Priority
             </div>
             
-            <p className="text-brand-dark/80 text-xs sm:text-sm font-medium">Total Earnings (Referrals + Yield)</p>
+            <p className="text-brand-dark/80 text-xs sm:text-sm font-medium">Total Earnings</p>
             <h2 className="text-2xl sm:text-3xl font-bold text-brand-dark mt-1">
               {totalEarnings.toLocaleString()} RWF
             </h2>
             
-            {/* 24-Hour Live Timer */}
             <div className="mt-4 flex flex-col gap-2 text-brand-dark/90 text-xs sm:text-sm bg-white/30 p-2.5 sm:p-3 rounded-xl backdrop-blur-sm">
               <div className="flex items-center gap-2 font-semibold">
                 <Clock size={16} className={timeLeft === 'Ready to claim!' ? 'animate-pulse text-brand-dark' : ''} /> 
@@ -216,7 +184,7 @@ export const Dashboard = () => {
             </div>
           </div>
           
-          {/* Card Footer Breakdown */}
+          {/* FOOTER: Referral / Yields / Survey (Principal removed) */}
           <div className="mt-5 sm:mt-6 pt-4 border-t border-brand-dark/10 flex justify-between">
             <div>
               <p className="text-[10px] sm:text-xs text-brand-dark/60 font-medium mb-1">Referral</p>
@@ -227,21 +195,18 @@ export const Dashboard = () => {
               <p className="font-bold text-brand-dark text-sm sm:text-base">{dailyEarnings.toLocaleString()} RWF</p>
             </div>
             <div>
-              <p className="text-[10px] sm:text-xs text-brand-dark/60 font-medium mb-1">Principal</p>
-              <p className="font-bold text-brand-dark text-sm sm:text-base">4,700 RWF</p>
+              <p className="text-[10px] sm:text-xs text-brand-dark/60 font-medium mb-1">Surveys</p>
+              <p className="font-bold text-brand-dark text-sm sm:text-base">{surveyEarnings.toLocaleString()} RWF</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Recent Activity Section */}
+      {/* RECENT ACTIVITY */}
       <div className="bg-app-card rounded-3xl p-5 sm:p-6 shadow-card border border-app-border">
         <div className="flex justify-between items-center mb-4 sm:mb-6">
           <h3 className="font-bold text-base sm:text-lg text-app-textMain">Recent Activity</h3>
-          <button 
-            onClick={() => navigate('/transactions')} 
-            className="text-brand-dark font-semibold text-xs sm:text-sm hover:underline"
-          >
+          <button onClick={() => navigate('/transactions')} className="text-brand-dark font-semibold text-xs sm:text-sm hover:underline">
             View All
           </button>
         </div>
@@ -256,6 +221,7 @@ export const Dashboard = () => {
                   <div className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full flex items-center justify-center ${
                     tx.type === 'deposit' ? 'bg-green-100 text-green-600' : 
                     tx.type === 'referral' ? 'bg-blue-100 text-blue-600' :
+                    tx.type === 'survey' ? 'bg-purple-100 text-purple-600' :
                     'bg-brand-lime/30 text-brand-dark'
                   }`}>
                     {tx.type === 'deposit' ? <ArrowDownLeft size={18} /> : 
